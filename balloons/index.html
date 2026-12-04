@@ -43,12 +43,18 @@ html,body{margin:0;height:100%;overflow:hidden;background:#7fd0ff;
 #intro .hand{display:block;margin:10px auto 0;width:70px;height:70px;animation:tap 1s ease-in-out infinite}
 @keyframes tap{50%{transform:translateY(12px) scale(.92)}}
 .hide{opacity:0}
+#target{left:50%;top:calc(env(safe-area-inset-top) + 76px);transform:translateX(-50%);gap:8px;background:#fff;padding:6px 20px 4px 14px;
+  border-radius:999px;font-size:34px;color:#2b3a67;box-shadow:0 5px 0 rgba(43,58,103,.2);transition:opacity .3s;pointer-events:none}
+#target svg{width:32px;height:42px}
+#target.ping{animation:ping .5s ease-out}
+@keyframes ping{40%{transform:translateX(-50%) scale(1.2)}}
 </style>
 <canvas id="c"></canvas>
 <div class="hud" id="score" aria-live="polite">
   <svg viewBox="0 0 24 32"><ellipse cx="12" cy="11" rx="10" ry="11" fill="#ff4d6d" stroke="#c9184a" stroke-width="1.5"/><path d="M10 22h4l-2 3z" fill="#c9184a"/><path d="M12 25q-3 3 0 6" stroke="#2b3a67" stroke-width="1.2" fill="none"/><ellipse cx="8" cy="7" rx="2.5" ry="3.5" fill="#fff" opacity=".6"/></svg>
   <span id="n">0</span>
 </div>
+<div class="hud hide" id="target" dir="rtl"><svg viewBox="0 0 24 32"><ellipse id="tb" cx="12" cy="11" rx="10" ry="11" fill="#ff3b4f"/><path d="M10 22h4l-2 3z" fill="#2b3a67" opacity=".5"/><ellipse cx="8" cy="7" rx="2.5" ry="3.5" fill="#fff" opacity=".6"/></svg><span id="tn">אדום</span></div>
 <button class="hud" id="mute" aria-label="Sound on"></button>
 <div id="title" dir="rtl">בלונים<small>של מל ולני</small></div>
 <div id="intro" dir="rtl">פוצצו בלונים!
@@ -101,6 +107,28 @@ muteBtn.addEventListener('click',e=>{e.stopPropagation();muted=!muted;try{localS
 
 /* ---------- world ---------- */
 let balloons=[],parts=[],words=[],clouds,score=0,started=false,cheer=0,spawnT=0,t0=0;
+/* stages alternate: free popping (15 pops) -> find the colour (8 correct) -> ... */
+let lastT=-1,stage=0,sc=0,trans=0,banner=0,bannerTxt='',target=-1,waveT=0,idleT=0,finds=0;
+const mode=()=>stage%2?'find':'free',goal=()=>stage%2?8:15;
+const tEl=document.getElementById('target'),tbEl=document.getElementById('tb'),tnEl=document.getElementById('tn');
+const PRAISE=['נכון!','יופי!','מעולה!','כל הכבוד!'];
+function prompt(){if(target>=0)say('איפה הבלון ה'+COLORS[target].name+'?')}
+function newWave(){
+  const n=Math.min(5,3+Math.floor(finds/3));
+  if(target<0){let t;do{t=Math.floor(Math.random()*COLORS.length)}while(t===lastT);target=t}
+  const others=COLORS.map((_,i)=>i).filter(i=>i!==target).sort(()=>Math.random()-.5).slice(0,n-1);
+  const cs=[target,...others].sort(()=>Math.random()-.5);
+  cs.forEach((ci,i)=>balloons.push({x:(i+.5)*ww/n+(Math.random()-.5)*12,y:690+Math.random()*50,r:Math.min(46,ww/n*.42),ci,
+    v:30+Math.random()*8,ph:Math.random()*6,t:0,wave:true,shake:0}));
+  tbEl.setAttribute('fill',COLORS[target].c);tnEl.textContent=COLORS[target].name;
+  tEl.classList.remove('hide','ping');void tEl.offsetWidth;tEl.classList.add('ping');
+  prompt();idleT=0;
+}
+function stageDone(){cheer=2.6;trans=3.2;fanfare();setTimeout(()=>say('כל הכבוד!'),300);tEl.classList.add('hide');
+  for(let i=0;i<12;i++)burst(Math.random()*ww,-10,14,COLORS.map(c=>c.c),140);
+  for(const b of balloons)if(!b.popped){b.v*=3;b.wave=false}}
+function nextStage(){stage++;sc=0;target=-1;bannerTxt=mode()==='find'?'מצאו את הצבע!':'פוצצו בלונים!';banner=2.6;say(bannerTxt);
+  if(mode()==='find')waveT=2.4}
 clouds=Array.from({length:6},()=>({x:Math.random()*700,y:40+Math.random()*250,s:.6+Math.random()*.8,v:6+Math.random()*10}));
 let lastColor=-1;
 function spawn(special){
@@ -118,13 +146,25 @@ function popAt(px,py){
   let best=null,bd=1e9;
   for(const b of balloons){if(b.popped)continue;const d=Math.hypot(px-b.x,(py-b.y)*.9);if(d<b.r*1.35&&d<bd){bd=d;best=b}}
   if(!best)return;
-  best.popped=true;const col=COLORS[best.ci];popSound();
+  const col=COLORS[best.ci];
+  if(mode()==='find'&&trans<=0&&best.wave){
+    if(best.ci!==target){best.shake=.6;tone(300,200,.18,'sine',.15);say('זה '+col.name);setTimeout(prompt,1100);return}
+    best.popped=true;popSound();burst(best.x,best.y,26,[col.c,col.d,'#ffffff'],220);
+    score++;nEl.textContent=score;scoreEl.classList.remove('pop');void scoreEl.offsetWidth;scoreEl.classList.add('pop');
+    const p=PRAISE[Math.floor(Math.random()*PRAISE.length)];words.push({x:best.x,y:best.y,t:1.5,txt:p,c:col.c});say(p);
+    tone(784,784,.15,'triangle',.15);tone(1175,1175,.3,'triangle',.12,.1);
+    for(const b of balloons)if(b.wave&&!b.popped){b.v*=3.2;b.wave=false}
+    finds++;sc++;lastT=target;target=-1;tEl.classList.add('hide');if(sc>=goal())stageDone();else waveT=1.6;
+    return}
+  if(mode()==='find'){if(trans<=0){best.shake=.6;tone(300,200,.18,'sine',.15)}return}
+  best.popped=true;popSound();
   burst(best.x,best.y,best.special?40:18,[col.c,col.d,'#ffffff'],best.special?260:180);
   score++;nEl.textContent=score;scoreEl.classList.remove('pop');void scoreEl.offsetWidth;scoreEl.classList.add('pop');
   if(best.special){words.push({x:best.x,y:best.y,t:1.6,txt:'הפתעה!',c:'#ffd23f'});say('הפתעה!');fanfare();
     for(let i=0;i<10;i++)burst(Math.random()*ww,-10,14,COLORS.map(c=>c.c),140)}
   else{words.push({x:best.x,y:best.y,t:1.4,txt:col.name,c:col.c});say(col.name)}
-  if(score%10===0){cheer=2.4;setTimeout(()=>{fanfare();say('כל הכבוד!')},450);
+  if(mode()==='free'&&trans<=0){sc++;if(sc>=goal()){stageDone();return}}
+  if(score%10===0&&mode()==='free'){cheer=2.4;setTimeout(()=>{fanfare();say('כל הכבוד!')},450);
     for(let i=0;i<8;i++)burst(Math.random()*ww,-10,14,COLORS.map(c=>c.c),130)}
 }
 cv.addEventListener('pointerdown',e=>{e.preventDefault();const r=cv.getBoundingClientRect();popAt((e.clientX-r.left)/u,(e.clientY-r.top)/u)});
@@ -132,9 +172,18 @@ document.addEventListener('gesturestart',e=>e.preventDefault());
 
 function update(dt){
   for(const c of clouds){c.x-=c.v*dt;if(c.x<-140)c.x=ww+80+Math.random()*120}
-  const maxB=started?Math.min(7,4+Math.floor(score/15)):3;
-  spawnT-=dt;if(spawnT<=0&&balloons.filter(b=>!b.popped).length<maxB){spawn(started&&Math.random()<.07);spawnT=started?.7+Math.random()*.8:1.4}
-  for(const b of balloons){b.t+=dt;b.y-=b.v*dt*(started?1:.6);b.x+=Math.sin(b.t*1.3+b.ph)*10*dt}
+  banner=Math.max(0,banner-dt);
+  if(trans>0){trans-=dt;if(trans<=0)nextStage()}
+  else if(mode()==='free'||!started){
+    const maxB=started?Math.min(7,4+Math.floor(score/15)):3;
+    spawnT-=dt;if(spawnT<=0&&balloons.filter(b=>!b.popped).length<maxB){spawn(started&&Math.random()<.07);spawnT=started?.7+Math.random()*.8:1.4}
+  }else{
+    const live=balloons.some(b=>b.wave&&!b.popped&&b.ci===target);
+    if(!live&&waveT<=0)waveT=.01;
+    if(waveT>0){waveT-=dt;if(waveT<=0)newWave()}
+    else{idleT+=dt;if(idleT>7){idleT=0;prompt()}}
+  }
+  for(const b of balloons){b.t+=dt;b.y-=b.v*dt*(started?1:.6);b.x+=Math.sin(b.t*1.3+b.ph)*(b.wave?4:10)*dt;if(b.shake)b.shake=Math.max(0,b.shake-dt)}
   balloons=balloons.filter(b=>!b.popped&&b.y>-b.r*3);
   for(const p of parts){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=420*dt;p.life-=dt*1.1;p.rot+=dt*6}
   parts=parts.filter(p=>p.life>0);
@@ -157,7 +206,7 @@ function drawScene(){
 }
 function drawBalloon(b){
   const col=COLORS[b.ci],r=b.r,sway=Math.sin(b.t*1.3+b.ph)*.08;
-  cx.save();cx.translate(b.x,b.y);cx.rotate(sway);
+  cx.save();cx.translate(b.x+(b.shake?Math.sin(t0*50)*8*b.shake:0),b.y);cx.rotate(sway);
   cx.strokeStyle='rgba(43,58,103,.6)';cx.lineWidth=2;cx.beginPath();cx.moveTo(0,r*1.15);
   for(let i=1;i<=6;i++)cx.lineTo(Math.sin(b.t*3+i)*5,r*1.15+i*14);cx.stroke();
   cx.fillStyle=col.d;cx.beginPath();cx.moveTo(-7,r*1.17);cx.lineTo(7,r*1.17);cx.lineTo(0,r*1.05);cx.closePath();cx.fill();
@@ -178,6 +227,7 @@ function draw(){
   for(const b of balloons)drawBalloon(b);
   drawParts();
   for(const w of words)txt(w.txt,w.x,w.y,44,w.c,Math.min(1,w.t*2));
+  if(banner>0)txt(bannerTxt,ww/2,250,56,'#ffffff',Math.min(1,banner*2));
   if(cheer>0)txt('כל הכבוד!',ww/2,250,64*(0.85+.15*Math.min(1,(2.4-cheer)*4)),'#ffd23f',Math.min(1,cheer*2));
 }
 
