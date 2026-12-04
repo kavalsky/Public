@@ -31,6 +31,11 @@ html,body{margin:0;height:100%;overflow:hidden;background:#1b2a6b;
   box-shadow:0 4px 0 rgba(43,58,103,.15)}
 #score svg{width:38px;height:38px}
 #score.pop{animation:pop .35s ease-out}
+#lives{left:calc(env(safe-area-inset-left) + 14px);top:calc(env(safe-area-inset-top) + 72px);gap:6px;background:rgba(255,255,255,.85);
+  padding:2px 14px 0 8px;border-radius:999px;font-size:26px;font-weight:800;color:#2b3a67;box-shadow:0 4px 0 rgba(43,58,103,.15)}
+#lives svg{width:28px;height:28px}
+#lives.hit{animation:hit .45s ease-out}
+@keyframes hit{20%{transform:translateX(-6px) scale(1.15)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}}
 @keyframes pop{40%{transform:scale(1.25)}}
 #mute{right:calc(env(safe-area-inset-right) + 14px);width:56px;height:56px;border:0;border-radius:50%;
   background:rgba(255,255,255,.85);justify-content:center;box-shadow:0 4px 0 rgba(43,58,103,.15);cursor:pointer}
@@ -55,6 +60,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#1b2a6b;
   <svg id="icon" viewBox="-12 -12 24 24"><circle r="10.5" fill="#d9893b" stroke="#a85b1c" stroke-width="1.5"/><path d="M-9-3a10 10 0 0 1 18 0c-2 1.5-3-1-5 .5s-3-1-5 0-3-1.5-4 0-3-1-4-.5Z" fill="#fff"/><circle cy="-6.5" r="2.4" fill="#d81b3a"/></svg>
   <span id="n">0</span>
 </div>
+<div class="hud" id="lives" aria-label="Lives"><svg viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.6-9.3C.9 8.2 3 4.5 6.6 4.5c2.2 0 3.6 1.3 4.4 2.6h2c.8-1.3 2.2-2.6 4.4-2.6 3.6 0 5.7 3.7 4.2 7.2C19.5 16.4 12 21 12 21Z" fill="#ff4d6d" stroke="#c9184a" stroke-width="1.5" stroke-linejoin="round"/></svg><span id="ln">10</span></div>
 <button class="hud" id="mute" aria-label="Sound on"></button>
 <div id="title" dir="rtl" lang="he">חנוכה שמח<br><small>עם מל ולני</small></div>
 <div id="intro">Tap to fly!
@@ -72,6 +78,7 @@ const muteBtn=document.getElementById('mute'),intro=document.getElementById('int
 const GRAV=650,FLAP=-290,MAXFALL=300,SPACING=290,GROUND=580,R=22;
 /* stages: even = light the menorah with sufganiyot, odd = spell the dreidel with gelt; each a bit faster & tighter */
 const LETTERS=['נ','ג','ה','ש'];
+const MAXLIVES=10;let lives=MAXLIVES,over=0;
 let SPEED=85,GAP=280,VARY=110,stage=0,sc=0,trans=0,banner=0,cheerText='חג שמח!',cheerDur=2.2;
 const stType=()=>stage%2?'dreidel':'menorah', stGoal=()=>stage%2?20:40;
 function applyStage(){SPEED=Math.min(130,85+stage*13);GAP=Math.max(220,280-stage*18);VARY=Math.min(160,110+stage*15);
@@ -107,6 +114,7 @@ const sfx={
   bonk:()=>{tone(300,120,.28,'sine',.22);tone(600,240,.18,'triangle',.05)},
   nom:()=>{tone(260,200,.07,'square',.04);tone(300,220,.07,'square',.04,.09)},
   bounce:()=>tone(180,280,.09,'sine',.06),
+  sad:()=>[523,466,415,349].forEach((f,i)=>tone(f,f,i>2?.6:.25,'triangle',.15,i*.28)),
   hooray:()=>[523,659,784,1047,784,1047].forEach((f,i)=>tone(f,f,i>4?.5:.2,'triangle',.16,i*.11))
 };
 /* ---------- background music: two traditional, public-domain Hanukkah melodies ---------- */
@@ -184,9 +192,15 @@ function spawnPipe(x){
 
 function flap(){
   ensureAudio();musicOn=true;
+  if(state==='over')return;
   if(state==='ready'){state='play';intro.classList.add('hide');document.getElementById('title').classList.add('hide');
     for(let x=ww+60;x<ww+60+SPACING*3;x+=SPACING)spawnPipe(x)}
   bird.vy=FLAP;flapT=1;sfx.flap();
+}
+function restart(){
+  reset();stage=0;sc=0;trans=0;banner=0;applyStage();lives=MAXLIVES;
+  document.getElementById('ln').textContent=lives;
+  state='ready';intro.classList.remove('hide');document.getElementById('title').classList.remove('hide');
 }
 cv.addEventListener('pointerdown',e=>{e.preventDefault();flap()});
 addEventListener('keydown',e=>{if(e.code==='Space'||e.code==='ArrowUp'){e.preventDefault();flap()}});
@@ -216,6 +230,8 @@ function update(dt){
   flapT=Math.max(0,flapT-dt*5);shake=Math.max(0,shake-dt*3);cheer=Math.max(0,cheer-dt);banner=Math.max(0,banner-dt);ghost=Math.max(0,ghost-dt);
   for(const s of stars)s.t+=dt;
   if(state==='ready'){bird.y=300+Math.sin(t0*3)*14;bird.vy=0;scroll+=SPEED*.5*dt;return}
+  if(state==='over'){over-=dt;bird.vy=Math.min(MAXFALL,bird.vy+GRAV*dt);bird.y=Math.min(GROUND-R,bird.y+bird.vy*dt);
+    if(over<=0)restart();return}
 
   scroll+=SPEED*dt;
   bird.vy=Math.min(MAXFALL,bird.vy+GRAV*dt);bird.y+=bird.vy*dt;
@@ -230,7 +246,11 @@ function update(dt){
   else if(pipes[pipes.length-1].x<ww+60)spawnPipe(Math.max(ww+60,pipes[pipes.length-1].x+SPACING));
 
   if(ghost<=0)for(const p of pipes)if(hitPipe(p)){ghost=1.8;shake=1;sfx.bonk();
-    burst(bird.x,bird.y,10,['#fff','#ffe680'],140);if(bird.vy>0)bird.vy=-120;break}
+    burst(bird.x,bird.y,10,['#fff','#ffe680'],140);if(bird.vy>0)bird.vy=-120;
+    lives--;const le=document.getElementById('lives');document.getElementById('ln').textContent=lives;
+    le.classList.remove('hit');void le.offsetWidth;le.classList.add('hit');
+    if(lives<=0){state='over';over=3.2;cheerText='אופס! מתחילים מחדש';cheer=cheerDur=3.2;sfx.sad();bird.vy=-150}
+    break}
 
   for(const s of stars)if(!s.got&&Math.hypot(s.x-bird.x,s.y-bird.y)<R+24){
     s.got=true;s.gone=true;score++;nEl.textContent=score;
