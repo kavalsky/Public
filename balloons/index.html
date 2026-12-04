@@ -178,8 +178,9 @@ function popAt(px,py){
     score++;nEl.textContent=score;scoreEl.classList.remove('pop');void scoreEl.offsetWidth;scoreEl.classList.add('pop');
     const p=PRAISE[Math.floor(Math.random()*PRAISE.length)];words.push({x:best.x,y:best.y,t:1.5,txt:col.name,c:col.c});say([p[0],ck(best.ci)]);
     tone(784,784,.15,'triangle',.15);tone(1175,1175,.3,'triangle',.12,.1);
-    for(const b of balloons)if(b.wave&&!b.popped){b.v*=3.2;b.wave=false}
-    finds++;sc++;lastT=target;target=-1;tEl.classList.add('hide');if(sc>=goal())stageDone();else waveT=1.6;
+    // clear the rest of the row at once with a soft puff (not counted)
+    for(const b of balloons)if(!b.popped&&b!==best){b.popped=true;burst(b.x,b.y,8,[COLORS[b.ci].c,'#ffffff'],90)}
+    finds++;sc++;lastT=target;target=-1;tEl.classList.add('hide');if(sc>=goal())stageDone();else waveT=1.3;
     return}
   if(mode()==='find'){if(trans<=0){best.shake=.6;tone(300,200,.18,'sine',.15)}return}
   best.popped=true;popSound();
