@@ -52,7 +52,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#1b2a6b;
 </style>
 <canvas id="c"></canvas>
 <div class="hud" id="score" aria-live="polite">
-  <svg viewBox="-12 -12 24 24"><circle r="10.5" fill="#d9893b" stroke="#a85b1c" stroke-width="1.5"/><path d="M-9-3a10 10 0 0 1 18 0c-2 1.5-3-1-5 .5s-3-1-5 0-3-1.5-4 0-3-1-4-.5Z" fill="#fff"/><circle cy="-6.5" r="2.4" fill="#d81b3a"/></svg>
+  <svg id="icon" viewBox="-12 -12 24 24"><circle r="10.5" fill="#d9893b" stroke="#a85b1c" stroke-width="1.5"/><path d="M-9-3a10 10 0 0 1 18 0c-2 1.5-3-1-5 .5s-3-1-5 0-3-1.5-4 0-3-1-4-.5Z" fill="#fff"/><circle cy="-6.5" r="2.4" fill="#d81b3a"/></svg>
   <span id="n">0</span>
 </div>
 <button class="hud" id="mute" aria-label="Sound on"></button>
@@ -69,7 +69,13 @@ const nEl=document.getElementById('n'),scoreEl=document.getElementById('score');
 const muteBtn=document.getElementById('mute'),intro=document.getElementById('intro');
 
 /* ---------- tuning for a 3–4 year old ---------- */
-const GRAV=650,FLAP=-290,MAXFALL=300,SPEED=85,GAP=270,SPACING=290,GROUND=580,R=22;
+const GRAV=650,FLAP=-290,MAXFALL=300,SPACING=290,GROUND=580,R=22;
+/* stages: even = light the menorah with sufganiyot, odd = spell the dreidel with gelt; each a bit faster & tighter */
+const LETTERS=['נ','ג','ה','ש'];
+let SPEED=85,GAP=280,VARY=110,stage=0,sc=0,trans=0,banner=0,cheerText='חג שמח!',cheerDur=2.2;
+const stType=()=>stage%2?'dreidel':'menorah', stGoal=()=>stage%2?20:40;
+function applyStage(){SPEED=Math.min(130,85+stage*13);GAP=Math.max(220,280-stage*18);VARY=Math.min(160,110+stage*15);
+  const ic=document.getElementById('icon');if(ic)ic.innerHTML=stType()==='menorah'?ICON_DONUT:ICON_COIN}
 
 let W,H,u,dpr,ww;
 function resize(){dpr=Math.min(window.devicePixelRatio||1,3);W=innerWidth;H=innerHeight;
@@ -157,6 +163,7 @@ muteBtn.addEventListener('click',e=>{e.stopPropagation();muted=!muted;
   try{localStorage.setItem('lb-muted',muted?'1':'0')}catch(err){}paintMute();ensureAudio();if(!muted)sfx.star(0)});
 
 /* ---------- world ---------- */
+const ICON_DONUT='<circle r="10.5" fill="#d9893b" stroke="#a85b1c" stroke-width="1.5"/><path d="M-9-3a10 10 0 0 1 18 0c-2 1.5-3-1-5 .5s-3-1-5 0-3-1.5-4 0-3-1-4-.5Z" fill="#fff"/><circle cy="-6.5" r="2.4" fill="#d81b3a"/>',ICON_COIN='<circle r="10.5" fill="#f5c542" stroke="#b8860b" stroke-width="1.5"/><circle r="7.5" fill="none" stroke="#d9a520" stroke-width="1"/><path d="M0-5.5 4.8 2.8H-4.8ZM0 5.5-4.8-2.8H4.8Z" fill="none" stroke="#a87408" stroke-width="1.2" stroke-linejoin="round"/>';
 const PILLARS=['#ff8fb1','#b79cff','#ffad5c','#5cc9e8','#7fd67a'];
 let state='ready',bird,pipes,stars,parts,clouds,score,ghost,shake,cheer,flapT,t0,scroll,pi;
 function reset(){
@@ -168,10 +175,11 @@ reset();
 
 function spawnPipe(x){
   const prev=pipes.length?pipes[pipes.length-1].gy:320;
-  let gy=prev+(Math.random()*2-1)*110;gy=Math.max(175,Math.min(GROUND-205,gy));
-  pipes.push({x,gy,w:74,c:PILLARS[pi++%PILLARS.length]});
-  stars.push({x:x+37,y:gy,got:false,t:Math.random()*6});
-  if(Math.random()<.55)stars.push({x:x+37+SPACING/2,y:150+Math.random()*(GROUND-300),got:false,t:Math.random()*6});
+  const lo=GAP/2+40,hi=GROUND-GAP/2-65,k=stType()==='menorah'?'donut':'coin';
+  let gy=prev+(Math.random()*2-1)*VARY;gy=Math.max(lo,Math.min(hi,gy));
+  pipes.push({x,gy,gap:GAP,w:74,c:PILLARS[pi++%PILLARS.length]});
+  stars.push({x:x+37,y:gy,k,got:false,t:Math.random()*6});
+  if(Math.random()<.55)stars.push({x:x+37+SPACING/2,y:150+Math.random()*(GROUND-300),k,got:false,t:Math.random()*6});
 }
 
 function flap(){
@@ -192,7 +200,7 @@ function burst(x,y,n,colors,spd){
 function hitPipe(p){
   const r=R*.72,bx=bird.x,by=bird.y;
   const cxp=Math.max(p.x,Math.min(bx,p.x+p.w));
-  const top=p.gy-GAP/2,bot=p.gy+GAP/2;
+  const top=p.gy-p.gap/2,bot=p.gy+p.gap/2;
   if(Math.abs(cxp-bx)>r)return false;
   if(by-r<top){const cy=Math.min(by,top);return Math.hypot(cxp-bx,cy-by)<r||by<top}
   if(by+r>bot){const cy=Math.max(by,bot);return Math.hypot(cxp-bx,cy-by)<r||by>bot}
@@ -205,7 +213,7 @@ function update(dt){
   for(const c of clouds){c.x-=c.v*dt*(state==='play'?1.4:1);if(c.x<-140)c.x=ww+80+Math.random()*120}
   for(const p of parts){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=380*dt;p.life-=dt*1.1;p.rot+=dt*5}
   parts=parts.filter(p=>p.life>0);
-  flapT=Math.max(0,flapT-dt*5);shake=Math.max(0,shake-dt*3);cheer=Math.max(0,cheer-dt);ghost=Math.max(0,ghost-dt);
+  flapT=Math.max(0,flapT-dt*5);shake=Math.max(0,shake-dt*3);cheer=Math.max(0,cheer-dt);banner=Math.max(0,banner-dt);ghost=Math.max(0,ghost-dt);
   for(const s of stars)s.t+=dt;
   if(state==='ready'){bird.y=300+Math.sin(t0*3)*14;bird.vy=0;scroll+=SPEED*.5*dt;return}
 
@@ -217,7 +225,9 @@ function update(dt){
   for(const p of pipes)p.x-=SPEED*dt;
   for(const s of stars)s.x-=SPEED*dt;
   pipes=pipes.filter(p=>p.x>-120);stars=stars.filter(s=>s.x>-60&&!s.gone);
-  if(pipes.length&&pipes[pipes.length-1].x<ww+60)spawnPipe(pipes[pipes.length-1].x+SPACING);
+  if(trans>0){trans-=dt;if(trans<=0){stage++;sc=0;applyStage();banner=2.6;sfx.hooray()}}
+  else if(!pipes.length)spawnPipe(ww+60);
+  else if(pipes[pipes.length-1].x<ww+60)spawnPipe(Math.max(ww+60,pipes[pipes.length-1].x+SPACING));
 
   if(ghost<=0)for(const p of pipes)if(hitPipe(p)){ghost=1.8;shake=1;sfx.bonk();
     burst(bird.x,bird.y,10,['#fff','#ffe680'],140);if(bird.vy>0)bird.vy=-120;break}
@@ -225,9 +235,14 @@ function update(dt){
   for(const s of stars)if(!s.got&&Math.hypot(s.x-bird.x,s.y-bird.y)<R+24){
     s.got=true;s.gone=true;score++;nEl.textContent=score;
     scoreEl.classList.remove('pop');void scoreEl.offsetWidth;scoreEl.classList.add('pop');
-    sfx.nom();sfx.star(score-1);burst(s.x,s.y,14,['#ffffff','#fff7e0','#d81b3a','#ffd23f'],170);
-    if(score%5===0){cheer=2.2;sfx.hooray();
-      for(let i=0;i<6;i++)burst(Math.random()*ww,-10,14,['#ffd23f','#ffffff','#5cc9e8','#2e6fd8','#ff8fb1'],120)}
+    if(s.k==='donut')sfx.nom();sfx.star(score-1);
+    burst(s.x,s.y,14,s.k==='donut'?['#ffffff','#fff7e0','#d81b3a','#ffd23f']:['#ffd23f','#fff3a6','#f5c542','#ffffff'],170);
+    if(trans<=0){sc++;
+      if(sc>=stGoal()){cheerText=stType()==='menorah'?'כל הכבוד!':'נס גדול היה שם!';cheer=cheerDur=3.4;trans=4;
+        sfx.hooray();setTimeout(()=>sfx.hooray(),900);
+        for(let i=0;i<14;i++)burst(Math.random()*ww,-10,16,['#ffd23f','#ffffff','#5cc9e8','#2e6fd8','#ff8fb1'],140)}
+      else if(sc%5===0){cheerText=stType()==='menorah'?'חג שמח!':LETTERS[sc/5-1]+'!';cheer=cheerDur=2.2;sfx.hooray();
+        for(let i=0;i<6;i++)burst(Math.random()*ww,-10,14,['#ffd23f','#ffffff','#5cc9e8','#2e6fd8','#ff8fb1'],120)}}
   }
 }
 
@@ -255,7 +270,7 @@ function flame(x,y,s){
   cx.fillStyle='#fff3b0';cx.beginPath();cx.moveTo(0,-11);cx.quadraticCurveTo(4,-3,0,1);cx.quadraticCurveTo(-4,-3,0,-11);cx.fill();cx.restore();
 }
 function drawMenorah(){
-  const lit=Math.min(8,Math.floor(score/5)),x0=ww/2,base=505,arm=Math.min(150,ww*.36);
+  const lit=Math.min(8,Math.floor(sc/5)),x0=ww/2,base=505,arm=Math.min(150,ww*.36);
   cx.save();cx.globalAlpha=.9;cx.strokeStyle='#e0b23a';cx.lineCap='round';cx.lineWidth=6;
   for(let i=1;i<=4;i++){const r=arm*i/4;cx.beginPath();cx.ellipse(x0,base-110,r,r*.75,0,0,Math.PI);cx.stroke()}
   cx.beginPath();cx.moveTo(x0,base-120);cx.lineTo(x0,base);cx.stroke();
@@ -270,13 +285,45 @@ function drawMenorah(){
   for(let k=0;k<lit;k++){const i=order[k];flame(x0+i*arm/4,base-136,.6)}
   cx.restore();
 }
+function drawDreidel(){
+  const lit=Math.min(4,Math.floor(sc/5)),x0=ww/2;
+  cx.save();cx.globalAlpha=.92;
+  // letter tiles, read right to left: נ ג ה ש
+  cx.font='30px "Varela Round","Arial Hebrew",system-ui,sans-serif';cx.textAlign='center';cx.textBaseline='middle';
+  for(let i=0;i<4;i++){const x=x0+(1.5-i)*54,y=292,on=i<lit;
+    cx.fillStyle=on?'#ffd23f':'rgba(255,255,255,.14)';rr(x-22,y-22,44,44,12);cx.fill();
+    if(on){cx.strokeStyle='#b8860b';cx.lineWidth=2.5;cx.stroke()}
+    cx.fillStyle=on?'#14215a':'rgba(255,255,255,.35)';cx.fillText(LETTERS[i],x,y+2)}
+  const spin=trans>0&&stType()==='dreidel';
+  cx.translate(x0,400);if(spin){cx.rotate(Math.sin(t0*9)*.12);cx.scale(Math.cos(t0*16)*.35+.65,1)}
+  cx.fillStyle='#e0b23a';rr(-7,-88,14,34,6);cx.fill();
+  cx.fillStyle='#2e6fd8';rr(-52,-58,104,96,16);cx.fill();
+  cx.fillStyle='rgba(255,255,255,.18)';rr(-44,-50,22,80,10);cx.fill();
+  cx.fillStyle='#2459b3';cx.beginPath();cx.moveTo(-52,30);cx.lineTo(52,30);cx.lineTo(4,92);cx.lineTo(-4,92);cx.closePath();cx.fill();
+  cx.strokeStyle='#e0b23a';cx.lineWidth=5;rr(-52,-58,104,96,16);cx.stroke();
+  cx.font='58px "Varela Round","Arial Hebrew",system-ui,sans-serif';
+  cx.fillStyle=lit?'#ffd23f':'rgba(255,255,255,.3)';cx.fillText(LETTERS[Math.max(0,lit-1)],0,-8);
+  cx.restore();
+}
+function drawCoin(s){
+  cx.save();cx.translate(s.x,s.y+Math.sin(s.t*3)*6);cx.scale(Math.cos(s.t*2.5)*.25+.75,1);
+  const g=cx.createRadialGradient(0,0,4,0,0,36);g.addColorStop(0,'rgba(255,230,140,.75)');g.addColorStop(1,'rgba(255,230,140,0)');
+  cx.fillStyle=g;cx.beginPath();cx.arc(0,0,36,0,7);cx.fill();
+  const d=cx.createRadialGradient(-6,-6,2,0,0,21);d.addColorStop(0,'#fff0a0');d.addColorStop(1,'#e0a820');
+  cx.fillStyle=d;cx.beginPath();cx.arc(0,0,20,0,7);cx.fill();
+  cx.strokeStyle='#b8860b';cx.lineWidth=3;cx.stroke();cx.lineWidth=1.5;cx.beginPath();cx.arc(0,0,15,0,7);cx.stroke();
+  cx.lineWidth=2;cx.lineJoin='round';
+  cx.beginPath();cx.moveTo(0,-10);cx.lineTo(8.7,5);cx.lineTo(-8.7,5);cx.closePath();cx.stroke();
+  cx.beginPath();cx.moveTo(0,10);cx.lineTo(-8.7,-5);cx.lineTo(8.7,-5);cx.closePath();cx.stroke();
+  cx.restore();
+}
 function hills(off,base,amp,col,freq){
   cx.fillStyle=col;cx.beginPath();cx.moveTo(0,640);
   for(let x=0;x<=ww+20;x+=20)cx.lineTo(x,base-amp*(.6+.4*Math.sin((x+off)*freq))*(.7+.3*Math.sin((x+off)*freq*.37)));
   cx.lineTo(ww,640);cx.fill();
 }
 function drawPipe(p){
-  const top=p.gy-GAP/2,bot=p.gy+GAP/2,x=p.x,w=p.w;
+  const top=p.gy-p.gap/2,bot=p.gy+p.gap/2,x=p.x,w=p.w;
   cx.save();rr(x+6,-30,w-12,top+30,10);cx.clip();
   cx.fillStyle='#ffffff';cx.fillRect(x,-30,w,top+30);
   cx.fillStyle='#2e6fd8';for(let y=-40;y<top+40;y+=36){cx.beginPath();cx.moveTo(x,y);cx.lineTo(x+w,y-24);cx.lineTo(x+w,y-6);cx.lineTo(x,y+18);cx.fill()}
@@ -304,13 +351,6 @@ function drawDonut(s){
   cx.fillStyle='#d81b3a';cx.beginPath();cx.ellipse(0,-11,6,4.5,0,0,7);cx.fill();
   cx.fillStyle='rgba(255,255,255,.6)';cx.beginPath();cx.arc(-2,-12.5,1.6,0,7);cx.fill();
   cx.restore();
-}
-function drawStar(s){
-  cx.save();cx.translate(s.x,s.y+Math.sin(s.t*3)*6);cx.rotate(Math.sin(s.t*2)*.25);
-  const g=cx.createRadialGradient(0,0,4,0,0,34);g.addColorStop(0,'rgba(255,245,170,.85)');g.addColorStop(1,'rgba(255,245,170,0)');
-  cx.fillStyle=g;cx.beginPath();cx.arc(0,0,34,0,7);cx.fill();
-  starPath(19);cx.fillStyle='#ffd23f';cx.fill();cx.lineWidth=3;cx.strokeStyle='#e89b00';cx.lineJoin='round';cx.stroke();
-  cx.fillStyle='rgba(255,255,255,.7)';cx.beginPath();cx.arc(-5,-5,3.5,0,7);cx.fill();cx.restore();
 }
 function drawGround(){
   cx.fillStyle='#c9a46a';cx.fillRect(0,GROUND,ww,80);
@@ -341,23 +381,25 @@ function drawParts(){
   for(const p of parts){cx.save();cx.globalAlpha=Math.max(0,p.life);cx.translate(p.x,p.y);cx.rotate(p.rot);cx.fillStyle=p.c;
     if(p.sz>6){starPath(p.sz);cx.fill()}else cx.fillRect(-p.sz/2,-p.sz/2,p.sz,p.sz);cx.restore()}
 }
-function drawCheer(){
-  if(cheer<=0)return;const k=Math.min(1,(2.2-cheer)*4),s=.6+.4*k+Math.sin(t0*8)*.04;
-  cx.save();cx.globalAlpha=Math.min(1,cheer*2);cx.translate(ww/2,250);cx.scale(s,s);
+function bigText(txt,t,dur,y,col){
+  if(t<=0)return;const k=Math.min(1,(dur-t)*4),sc2=.6+.4*k+Math.sin(t0*8)*.04;
+  cx.save();cx.globalAlpha=Math.min(1,t*2);cx.translate(ww/2,y);
   cx.font='60px "Varela Round","Arial Hebrew",system-ui,sans-serif';cx.direction='rtl';cx.textAlign='center';cx.textBaseline='middle';
-  cx.lineWidth=12;cx.strokeStyle='#2b3a67';cx.lineJoin='round';cx.strokeText('חג שמח!',0,0);
-  cx.fillStyle='#ffd23f';cx.fillText('חג שמח!',0,0);cx.restore();
+  const fit=Math.min(1,(ww-30)/cx.measureText(txt).width);cx.scale(sc2*fit,sc2*fit);
+  cx.lineWidth=12;cx.strokeStyle='#14215a';cx.lineJoin='round';cx.strokeText(txt,0,0);
+  cx.fillStyle=col;cx.fillText(txt,0,0);cx.restore();
 }
+function drawCheer(){bigText(cheerText,cheer,cheerDur,200,'#ffd23f');bigText('שלב '+(stage+1),banner,2.6,200,'#ffffff')}
 
 function draw(){
   cx.setTransform(dpr*u,0,0,dpr*u,0,0);
   const sh=shake>0?Math.sin(t0*60)*shake*4:0;cx.translate(sh,0);
   drawSky();
   hills(scroll*.15,470,70,'#2f4787',.006);
-  drawMenorah();
+  if(stType()==='menorah')drawMenorah();else drawDreidel();
   hills(scroll*.35+300,530,55,'#263c76',.009);
   for(const p of pipes)drawPipe(p);
-  for(const s of stars)if(!s.got)drawDonut(s);
+  for(const s of stars)if(!s.got)(s.k==='coin'?drawCoin:drawDonut)(s);
   drawGround();drawBird();drawParts();drawCheer();
 }
 
