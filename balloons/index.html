@@ -92,9 +92,10 @@ try{pickVoice();speechSynthesis.onvoiceschanged=pickVoice}catch(e){}
 // Hebrew speech. iPhone only allows speech after a first tap, so the first tap "unlocks" it.
 let speechOK=false;
 function mkU(t){const m=new SpeechSynthesisUtterance(t);m.lang='en-US';if(heVoice)m.voice=heVoice;m.rate=.85;m.pitch=1.2;return m}
-function unlockSpeech(){if(speechOK)return;speechOK=true;try{const m=mkU(' ');m.volume=0;speechSynthesis.speak(m)}catch(e){}}
+function unlockSpeech(){if(speechOK)return;speechOK=true;try{pickVoice();speechSynthesis.resume()}catch(e){}}
+// speak synchronously (never from a timer) so iPhone treats it as part of the tap
 function say(t,queue){if(muted)return;try{const ss=speechSynthesis;
-  if(!queue&&(ss.speaking||ss.pending)){ss.cancel();setTimeout(()=>ss.speak(mkU(t)),80)}else ss.speak(mkU(t))}catch(e){}}
+  if(!queue&&(ss.speaking||ss.pending))ss.cancel();ss.resume();ss.speak(mkU(t))}catch(e){}}
 setTimeout(()=>{try{const v=speechSynthesis.getVoices();if(v.length&&!v.some(x=>/^en/i.test(x.lang)))document.getElementById('novoice').hidden=false}catch(e){}},2500);
 function ensureAudio(){if(!ac){try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch(e){ac=null}}
   if(ac&&ac.state==='suspended')ac.resume().catch(()=>{})}
