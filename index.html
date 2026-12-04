@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>המשחקים של מל ולני</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Varela+Round&display=swap" rel="stylesheet">
+<style>
+/* VOICE: playful, toddler-sized — three giant picture buttons, no reading needed
+   IDEA: a toy shelf; each game is a bright tile with its own picture
+   PICTURE: the tiles themselves, each a little scene from its game
+   COLOUR and TYPE: sky blue ground, one strong colour per tile; Varela Round
+   LAYOUT: title on top, tiles stacked on phones, side by side on wide screens */
+:root{color-scheme:light}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;min-height:100vh;background:linear-gradient(#6cc8ff,#c7ecff);color:#2b3a67;
+  font-family:"Varela Round","Arial Hebrew",ui-rounded,system-ui,sans-serif;overflow-x:clip;
+  padding:calc(env(safe-area-inset-top) + 20px) max(16px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 24px) max(16px,env(safe-area-inset-left))}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+h1{margin:4px 0 20px;text-align:center;font-weight:400;font-size:clamp(36px,10vw,56px);line-height:1.05;color:#fff;text-shadow:0 4px 0 #2b3a67}
+h1 small{display:block;font-size:.55em;color:#ffe066;margin-top:4px}
+.shelf{display:grid;gap:18px;max-width:1000px;margin:0 auto;grid-template-columns:minmax(0,1fr)}
+@media(min-width:760px){.shelf{grid-template-columns:repeat(3,minmax(0,1fr))}}
+a.tile{display:grid;grid-template-columns:120px minmax(0,1fr);align-items:center;gap:14px;text-decoration:none;color:#fff;
+  border-radius:28px;padding:14px 18px;min-height:150px;box-shadow:0 8px 0 rgba(43,58,103,.25);transition:transform .15s}
+@media(min-width:760px){a.tile{grid-template-columns:1fr;justify-items:center;text-align:center;min-height:300px}}
+a.tile:active{transform:translateY(5px) scale(.98);box-shadow:0 3px 0 rgba(43,58,103,.25)}
+a.tile:focus-visible{outline:4px solid #2b3a67;outline-offset:4px}
+.tile svg{width:120px;height:120px}
+.tile b{display:block;font-weight:400;font-size:30px;line-height:1.1;text-shadow:0 3px 0 rgba(0,0,0,.2)}
+.tile span{display:block;font-size:17px;opacity:.95;margin-top:4px}
+.t1{background:#1f3a8a}.t2{background:#ff6b6b}.t3{background:#2f9e5b}
+.t1 svg{animation:bob 2.4s ease-in-out infinite}.t2 svg{animation:bob 2s ease-in-out infinite .3s}.t3 svg{animation:bob 2.2s ease-in-out infinite .6s}
+@keyframes bob{50%{transform:translateY(-6px)}}
+</style>
+</head>
+<body>
+<h1>המשחקים<small>של מל ולני</small></h1>
+<main class="shelf">
+  <a class="tile t1" href="hanukkah/">
+    <svg viewBox="0 0 120 120" aria-hidden="true">
+      <circle cx="96" cy="22" r="12" fill="#fff6d6"/><circle cx="102" cy="18" r="11" fill="#1f3a8a"/>
+      <g stroke="#e0b23a" stroke-width="4" fill="none" stroke-linecap="round"><path d="M20 70a40 30 0 0 0 80 0"/><path d="M34 70a26 20 0 0 0 52 0"/><path d="M60 70v38"/></g>
+      <rect x="46" y="106" width="28" height="6" rx="3" fill="#e0b23a"/>
+      <g fill="#ffb21f"><path d="M20 58q5 6 0 10q-5-4 0-10z"/><path d="M34 58q5 6 0 10q-5-4 0-10z"/><path d="M60 52q5 6 0 10q-5-4 0-10z"/><path d="M86 58q5 6 0 10q-5-4 0-10z"/><path d="M100 58q5 6 0 10q-5-4 0-10z"/></g>
+      <g transform="translate(40 30)"><path d="M-14-2l-10-6v14z" fill="#ffb703"/><circle r="14" fill="#ffd23f"/><ellipse cx="-4" cy="3" rx="8" ry="5" fill="#ffa600"/>
+        <circle cx="5" cy="-4" r="5" fill="#fff"/><circle cx="6" cy="-4" r="2.6" fill="#2b3a67"/><path d="M12 -1q10 2 0 6z" fill="#ff7a1a"/></g>
+    </svg>
+    <div><b>חנוכה שמח</b><span>עפים ואוכלים סופגניות</span></div>
+  </a>
+  <a class="tile t2" href="balloons/">
+    <svg viewBox="0 0 120 120" aria-hidden="true">
+      <g stroke="#2b3a67" stroke-width="2" fill="none" opacity=".6"><path d="M36 74q-4 14 2 28"/><path d="M62 58q4 18-2 40"/><path d="M88 78q-3 12 2 24"/></g>
+      <ellipse cx="36" cy="50" rx="20" ry="25" fill="#3a7bff"/><ellipse cx="62" cy="34" rx="22" ry="27" fill="#ffd23f"/><ellipse cx="88" cy="56" rx="19" ry="24" fill="#3ccf6e"/>
+      <g fill="#fff" opacity=".55"><ellipse cx="29" cy="40" rx="4" ry="7"/><ellipse cx="54" cy="23" rx="4" ry="8"/><ellipse cx="81" cy="46" rx="4" ry="7"/></g>
+    </svg>
+    <div><b>בלונים</b><span>פוצצים ולומדים צבעים</span></div>
+  </a>
+  <a class="tile t3" href="feed/">
+    <svg viewBox="0 0 120 120" aria-hidden="true">
+      <circle cx="30" cy="30" r="15" fill="#b07945"/><circle cx="90" cy="30" r="15" fill="#b07945"/><circle cx="30" cy="30" r="8" fill="#e8c095"/><circle cx="90" cy="30" r="8" fill="#e8c095"/>
+      <circle cx="60" cy="62" r="42" fill="#b07945"/><ellipse cx="60" cy="78" rx="22" ry="17" fill="#e8c095"/>
+      <circle cx="45" cy="54" r="7" fill="#fff"/><circle cx="75" cy="54" r="7" fill="#fff"/><circle cx="46" cy="55" r="4" fill="#2b3a67"/><circle cx="76" cy="55" r="4" fill="#2b3a67"/>
+      <ellipse cx="60" cy="70" rx="7" ry="5" fill="#3a2a2a"/><ellipse cx="60" cy="86" rx="9" ry="7" fill="#7a2335"/>
+      <g transform="translate(96 96) rotate(-20)"><path d="M-14-2q14 16 28 0" stroke="#ffe14d" stroke-width="8" fill="none" stroke-linecap="round"/></g>
+    </svg>
+    <div><b>מי רעב?</b><span>מאכילים את החיות</span></div>
+  </a>
+</main>
+</body>
+</html>
