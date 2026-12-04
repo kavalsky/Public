@@ -128,7 +128,7 @@ function newWave(){
   if(target<0){let t;do{t=Math.floor(Math.random()*COLORS.length)}while(t===lastT);target=t}
   const others=COLORS.map((_,i)=>i).filter(i=>i!==target).sort(()=>Math.random()-.5).slice(0,n-1);
   const cs=[target,...others].sort(()=>Math.random()-.5);
-  cs.forEach((ci,i)=>balloons.push({x:(i+.5)*ww/n+(Math.random()-.5)*12,y:690+Math.random()*50,r:Math.min(46,ww/n*.42),ci,
+  cs.forEach((ci,i)=>balloons.push({x:(i+.5)*ww/n+(Math.random()-.5)*12,y:665+Math.random()*25,r:Math.min(46,ww/n*.42),ci,
     v:30+Math.random()*8,ph:Math.random()*6,t:0,wave:true,shake:0}));
   tbEl.setAttribute('fill',COLORS[target].c);tnEl.textContent=COLORS[target].name;
   tEl.classList.remove('hide','ping');void tEl.offsetWidth;tEl.classList.add('ping');
@@ -196,7 +196,10 @@ function update(dt){
   }else{
     const live=balloons.some(b=>b.wave&&!b.popped&&b.ci===target);
     if(!live&&waveT<=0)waveT=.01;
-    if(waveT>0){waveT-=dt;if(waveT<=0)newWave()}
+    if(waveT>0){waveT-=dt;if(waveT<=0){
+      // only start a new row once every old balloon (and its string) has left the screen
+      const busy=balloons.some(b=>!b.popped&&b.y+b.r*2.6>0);
+      if(busy)waveT=.05;else newWave()}}
     else{idleT+=dt;if(idleT>7){idleT=0;prompt()}}
   }
   for(const b of balloons){b.t+=dt;b.y-=b.v*dt*(started?1:.6);b.x+=Math.sin(b.t*1.3+b.ph)*(b.wave?4:10)*dt;if(b.shake)b.shake=Math.max(0,b.shake-dt)}
