@@ -60,7 +60,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#7fd0ff;
   <span id="n">0</span>
 </div>
 <div class="hud hide" id="target" dir="ltr"><svg viewBox="0 0 24 32"><ellipse id="tb" cx="12" cy="11" rx="10" ry="11" fill="#ff3b4f"/><path d="M10 22h4l-2 3z" fill="#2b3a67" opacity=".5"/><ellipse cx="8" cy="7" rx="2.5" ry="3.5" fill="#fff" opacity=".6"/></svg><span id="tn">Red</span><svg class="spk" viewBox="0 0 24 24" fill="none" stroke="#2b3a67" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#2b3a67"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg></div>
-<button class="hud" id="voice" aria-label="Voice on"></button>
+<button class="hud" id="voice" aria-label="Speech (tap for sound effects)"></button>
 <button class="hud" id="mute" aria-label="Sound on"></button>
 <div id="title" dir="rtl">בלונים<small>של מל ולני</small></div>
 <div id="intro" dir="rtl">פוצצו בלונים!
@@ -103,12 +103,12 @@ function say(keys,queue){if(muted||voiceOff||!ac)return;if(!queue){vq=[];if(vsrc
   vq.push(...keys);if(!vsrc)playNext()}
 function ensureAudio(){if(!ac){try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch(e){ac=null}}decodeClips();
   if(ac&&ac.state==='suspended')ac.resume().catch(()=>{})}
-function tone(f1,f2,dur,type,vol,delay){if(!ac||muted)return;const t=ac.currentTime+(delay||0),o=ac.createOscillator(),g=ac.createGain();
+function tone(f1,f2,dur,type,vol,delay){if(!ac||muted||!voiceOff)return;const t=ac.currentTime+(delay||0),o=ac.createOscillator(),g=ac.createGain();
   o.type=type||'sine';o.frequency.setValueAtTime(f1,t);o.frequency.exponentialRampToValueAtTime(f2,t+dur);
   g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
   o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+dur+.05)}
 let noiseBuf=null;
-function popSound(){if(!ac||muted)return;
+function popSound(){if(!ac||muted||!voiceOff)return;
   if(!noiseBuf){noiseBuf=ac.createBuffer(1,ac.sampleRate*.2,ac.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3)}
   const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();s.buffer=noiseBuf;f.type='highpass';f.frequency.value=900;
   g.gain.value=.5;s.connect(f);f.connect(g);g.connect(ac.destination);s.start();tone(700,180,.12,'triangle',.12)}
@@ -119,15 +119,15 @@ function paintMute(){muteBtn.innerHTML=muted?iconOff:iconOn;muteBtn.setAttribute
 paintMute();
 const voiceBtn=document.getElementById('voice');
 const vOn='<svg viewBox="0 0 24 24" fill="none" stroke="#2b3a67" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-9l-5 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z" fill="#ffd23f"/><path d="M8 10.5h.01M12 10.5h.01M16 10.5h.01" stroke-width="3"/></svg>';
-const vOff='<svg viewBox="0 0 24 24" fill="none" stroke="#2b3a67" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-9l-5 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z" fill="#ddd"/><path d="M3 3l18 18" stroke="#c41230" stroke-width="2.8"/></svg>';
-function paintVoice(){voiceBtn.innerHTML=voiceOff?vOff:vOn;voiceBtn.setAttribute('aria-label',voiceOff?'Voice off':'Voice on')}
+const vOff='<svg viewBox="0 0 24 24" fill="none" stroke="#2b3a67" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13" /><circle cx="6.5" cy="18" r="2.8" fill="#ff8c2a"/><circle cx="17.5" cy="16" r="2.8" fill="#ff8c2a"/></svg>';
+function paintVoice(){voiceBtn.innerHTML=voiceOff?vOff:vOn;voiceBtn.setAttribute('aria-label',voiceOff?'Sound effects (tap for speech)':'Speech (tap for sound effects)')}
 paintVoice();
 voiceBtn.addEventListener('pointerdown',e=>e.stopPropagation());
 voiceBtn.addEventListener('click',e=>{e.stopPropagation();voiceOff=!voiceOff;try{localStorage.setItem('bl-voice',voiceOff?'0':'1')}catch(err){}
-  paintVoice();ensureAudio();if(voiceOff){vq=[];if(vsrc){try{vsrc.stop()}catch(err){}vsrc=null}}else say(['yes'])});
+  paintVoice();ensureAudio();if(voiceOff){vq=[];if(vsrc){try{vsrc.stop()}catch(err){}vsrc=null}tone(784,784,.15,'triangle',.15);tone(1175,1175,.3,'triangle',.12,.1)}else say(['yes'])});
 muteBtn.addEventListener('pointerdown',e=>e.stopPropagation());
 muteBtn.addEventListener('click',e=>{e.stopPropagation();muted=!muted;try{localStorage.setItem('bl-muted',muted?'1':'0')}catch(err){}
-  paintMute();ensureAudio();if(muted){vq=[];if(vsrc){try{vsrc.stop()}catch(err){}vsrc=null}}else tone(880,880,.15,'triangle',.15)});
+  paintMute();ensureAudio();if(muted){vq=[];if(vsrc){try{vsrc.stop()}catch(err){}vsrc=null}}else if(voiceOff)tone(880,880,.15,'triangle',.15);else say(['yes'])});
 
 /* ---------- world ---------- */
 let balloons=[],parts=[],words=[],clouds,score=0,started=false,cheer=0,spawnT=0,t0=0;
