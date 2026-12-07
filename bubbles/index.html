@@ -44,7 +44,11 @@ html,body{margin:0;height:100%;overflow:hidden;background:#1b6fa8;
 .pick svg{width:110px;height:110px}
 .pick b{display:block;font-weight:400;font-size:34px;line-height:1.1}
 .pick span{display:block;font-size:17px;opacity:.95}
-.leni{background:#ff7fbf}.mel{background:#7a5cff}
+.leni{background:#ff7fbf}.mel{background:#7a5cff}.liat{background:#0f9d8f}
+#menu{gap:clamp(10px,2.4vh,18px)}
+@media(max-height:700px){.pick{padding:10px 16px}.pick svg{width:88px;height:88px}.pick{grid-template-columns:88px minmax(0,1fr)}}
+#hud button{pointer-events:auto;border:0;background:rgba(255,255,255,.9);color:#12395c;border-radius:999px;padding:4px 12px 2px;font:inherit;font-size:20px;
+  box-shadow:0 4px 0 rgba(10,40,80,.2);cursor:pointer;min-height:36px}
 .hidden{display:none!important}
 </style>
 <canvas id="c"></canvas>
@@ -64,6 +68,15 @@ html,body{margin:0;height:100%;overflow:hidden;background:#1b6fa8;
       <circle cx="22" cy="88" r="13" fill="#ffd23f"/><circle cx="55" cy="88" r="13" fill="#ffd23f"/><circle cx="88" cy="88" r="13" fill="#3ccf6e"/></g></svg>
     <div><b>מל</b><span>פוצצים קבוצות של אותו צבע</span></div>
   </button>
+  <button class="pick liat" id="goLiat">
+    <svg viewBox="0 0 110 110" aria-hidden="true"><g stroke="rgba(0,0,0,.15)" stroke-width="1.5">
+      <circle cx="16" cy="16" r="9" fill="#a25cff"/><circle cx="38" cy="16" r="9" fill="#3ccf6e"/><circle cx="60" cy="16" r="9" fill="#a25cff"/><circle cx="82" cy="16" r="9" fill="#ff4d6d"/>
+      <circle cx="16" cy="38" r="9" fill="#ffd23f"/><circle cx="38" cy="38" r="9" fill="#3a7bff"/><circle cx="60" cy="38" r="9" fill="#a25cff"/><circle cx="82" cy="38" r="9" fill="#3ccf6e"/>
+      <circle cx="16" cy="60" r="9" fill="#3a7bff"/><circle cx="38" cy="60" r="9" fill="#3a7bff"/><circle cx="60" cy="60" r="9" fill="#ffd23f"/><circle cx="82" cy="60" r="9" fill="#ff4d6d"/>
+      <circle cx="16" cy="82" r="9" fill="#ff4d6d"/><circle cx="38" cy="82" r="9" fill="#3ccf6e"/><circle cx="60" cy="82" r="9" fill="#ffd23f"/><circle cx="82" cy="82" r="9" fill="#ffd23f"/></g>
+      <g fill="none" stroke="#fff" stroke-width="2.5"><circle cx="38" cy="38" r="11"/><circle cx="16" cy="60" r="11"/><circle cx="38" cy="60" r="11"/></g></svg>
+    <div><b>ליאת</b><span>Bubble Breaker למבוגרים</span></div>
+  </button>
 </div>
 
 <script>
@@ -72,7 +85,7 @@ const cv=document.getElementById('c'),cx=cv.getContext('2d');
 const menu=document.getElementById('menu'),hud=document.getElementById('hud'),homeBtn=document.getElementById('home'),muteBtn=document.getElementById('mute');
 let W,H,dpr;
 function resize(){dpr=Math.min(window.devicePixelRatio||1,3);const r=cv.getBoundingClientRect();W=r.width||innerWidth;H=r.height||innerHeight;
-  cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);if(mode==='mel')layout()}
+  cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);if(mode==='mel'||mode==='liat')layout()}
 let mode='menu';
 addEventListener('resize',resize);if(window.visualViewport)visualViewport.addEventListener('resize',resize);resize();
 
@@ -140,17 +153,29 @@ function leniDraw(){for(const b of bubbles)soap(b.x,b.y,b.r*(.4+.6*b.grow),(b.hu
 /* ---------- Mel mode: Bubble Breaker (SameGame) ---------- */
 const LEVELS=[{c:6,r:8,k:3},{c:7,r:9,k:3},{c:7,r:9,k:4},{c:8,r:10,k:4},{c:8,r:11,k:5}];
 let lvl=0,grid=[],score=0,best=0,cell=40,ox=0,oy=0,over=0,cleared=false,busy=0;
-const L=()=>LEVELS[Math.min(lvl,LEVELS.length-1)];
+/* Liat (adult) mode: classic Bubble Breaker — 10x13, 5 colours, tap once to select (shows points), tap again to pop, one-step undo */
+const ADULT={c:10,r:13,k:5};let adult=false,sel=null,undo=null;
+const L=()=>adult?ADULT:LEVELS[Math.min(lvl,LEVELS.length-1)];
 try{lvl=Math.min(LEVELS.length-1,+localStorage.getItem('bb-lvl')||0)}catch(e){}
-function loadBest(){try{best=+localStorage.getItem('bb-best-'+lvl)||0}catch(e){best=0}}
-function layout(){const {c,r}=L(),top=84,bot=24;cell=Math.floor(Math.min((W-20)/c,(H-top-bot)/r));ox=(W-cell*c)/2;oy=top+(H-top-bot-cell*r)/2;
+const bestKey=()=>adult?'bb-best-liat':'bb-best-'+lvl;
+function loadBest(){try{best=+localStorage.getItem(bestKey())||0}catch(e){best=0}}
+function layout(){const {c,r}=L(),top=adult&&W<520?126:84,bot=20;cell=Math.floor(Math.min((W-20)/c,(H-top-bot)/r));ox=(W-cell*c)/2;oy=top+(H-top-bot-cell*r)/2;
   for(let i=0;i<c;i++)for(let j=0;j<r;j++){const b=grid[i]&&grid[i][j];if(b){b.tx=ox+(i+.5)*cell;b.ty=oy+(r-j-.5)*cell}}}
 function newBoard(){const {c,r,k}=L();grid=[];
   for(let i=0;i<c;i++){grid.push([]);for(let j=0;j<r;j++)grid[i].push({k:Math.floor(Math.random()*k),x:0,y:-cell*(r-j+2+Math.random()*2),tx:0,ty:0,s:1,shake:0})}
   layout();for(const col of grid)for(const b of col){b.x=b.tx}
-  score=0;over=0;cleared=false;loadBest();paintHud()}
+  score=0;over=0;cleared=false;sel=null;undo=null;loadBest();paintHud()}
 function paintHud(){hud.innerHTML='';const s=(t,c)=>{const e=document.createElement('span');e.textContent=t;if(c)e.className=c;hud.appendChild(e)};
-  s('★ '+(lvl+1));s(String(score),'sc');s('🏆 '+best)}
+  const b=(t,lab,fn)=>{const e=document.createElement('button');e.textContent=t;e.setAttribute('aria-label',lab);
+    e.addEventListener('touchstart',ev=>ev.stopPropagation(),{passive:true});e.addEventListener('click',ev=>{ev.stopPropagation();fn()});hud.appendChild(e)};
+  if(adult){s(String(score),'sc');s('🏆 '+best);s('● '+grid.reduce((n,c)=>n+c.length,0));
+    if(undo&&over<=0)b('↶','Undo',doUndo);b('⟳','New game',()=>{if(over>0||confirmNew())newBoard()})}
+  else{s('★ '+(lvl+1));s(String(score),'sc');s('🏆 '+best)}}
+let newArm=0;function confirmNew(){ // tap ⟳ twice within 2 s to abandon a game in progress
+  const now=performance.now();if(now-newArm<2000){newArm=0;return true}newArm=now;
+  floats.push({x:W/2,y:H*.5,txt:'⟳ again for a new game',c:'#fff',size:Math.min(26,W/16),t:1.8});return false}
+function doUndo(){if(!undo)return;grid=undo.g.map(c=>c.map(k=>({k,x:0,y:0,tx:0,ty:0,s:1,shake:0})));score=undo.score;undo=null;sel=null;
+  layout();for(const col of grid)for(const b of col){b.x=b.tx;b.y=b.ty}paintHud()}
 function groupAt(i,j){const k=grid[i][j].k,seen=new Set([i+','+j]),st=[[i,j]],out=[];
   while(st.length){const [a,b]=st.pop();out.push([a,b]);for(const [da,db] of [[1,0],[-1,0],[0,1],[0,-1]]){const na=a+da,nb=b+db;
     if(grid[na]&&grid[na][nb]&&grid[na][nb].k===k&&!seen.has(na+','+nb)){seen.add(na+','+nb);st.push([na,nb])}}}return out}
@@ -162,7 +187,10 @@ function melTap(x,y){
   const i=Math.floor((x-ox)/cell),j=L().r-1-Math.floor((y-oy)/cell);
   if(!grid[i]||!grid[i][j])return;
   const g=groupAt(i,j);
-  if(g.length<2){grid[i][j].shake=.5;sfx.no();return}
+  if(g.length<2){grid[i][j].shake=.5;sel=null;sfx.no();return}
+  if(adult&&!(sel&&sel.some(([a,b])=>a===i&&b===j))){sel=g;sfx.bloop(2);return}   // first tap selects
+  sel=null;
+  if(adult)undo={g:grid.map(c=>c.map(b=>b.k)),score};
   const n=g.length,pts=n*(n-1),col=COLS[grid[i][j].k];
   for(const [a,b] of g){const o=grid[a][b];burst(o.x,o.y,6,[col.c,'#fff'],cell*2.2);grid[a][b]=null}
   floats.push({x:grid[i]?ox+(i+.5)*cell:x,y,txt:'+'+pts,c:'#ffd23f',size:Math.min(56,22+n*3),t:1.3});
@@ -173,19 +201,24 @@ function melTap(x,y){
   layout();busy=.25;
   if(!grid.some(c=>c.length)){cleared=true;score+=1000;finish()}else if(!hasMoves())finish();
   paintHud()}
-function finish(){over=4;const left=grid.reduce((s,c)=>s+c.length,0);
-  if(score>best){best=score;try{localStorage.setItem('bb-best-'+lvl,String(best))}catch(e){}}
-  if(left<=5&&lvl<LEVELS.length-1){lvl++;try{localStorage.setItem('bb-lvl',String(lvl))}catch(e){}}
+function finish(){over=4;undo=null;const left=grid.reduce((s,c)=>s+c.length,0);
+  if(score>best){best=score;try{localStorage.setItem(bestKey(),String(best))}catch(e){}}
+  if(!adult&&left<=5&&lvl<LEVELS.length-1){lvl++;try{localStorage.setItem('bb-lvl',String(lvl))}catch(e){}}
   setTimeout(()=>{sfx.tada();for(let i=0;i<10;i++)burst(Math.random()*W,Math.random()*H*.4,14,COLS.map(c=>c.c),240);
-    floats.push({x:W/2,y:H*.42,txt:cleared?'★ +1000 ★':left<=5?'Super!':'Well done!',c:'#fff',size:Math.min(64,W/7),t:3})},350);paintHud()}
+    floats.push({x:W/2,y:H*.42,txt:cleared?'★ +1000 ★':adult?(score>=best?'🏆 '+score:String(score)):left<=5?'Super!':'Well done!',c:'#fff',size:Math.min(64,W/7),t:3})},350);paintHud()}
 function nextBoard(){newBoard()}
 function melUpdate(dt){busy=Math.max(0,busy-dt);if(over>0){over-=dt;if(over<=0)over=.001}
   for(const col of grid)for(const b of col){b.x+=(b.tx-b.x)*Math.min(1,dt*12);b.y+=(b.ty-b.y)*Math.min(1,dt*9);b.shake=Math.max(0,b.shake-dt)}}
 function melDraw(){
   const {c,r}=L();cx.fillStyle='rgba(255,255,255,.12)';const pad=6;
   if(cx.roundRect){cx.beginPath();cx.roundRect(ox-pad,oy-pad,c*cell+pad*2,r*cell+pad*2,18);cx.fill()}
-  for(const col of grid)for(const b of col){const sh=b.shake?Math.sin(t0*50)*cell*.08*b.shake:0;
-    glossy(b.x+sh,b.y,cell*.45,COLS[b.k],1+Math.sin(t0*2+b.tx*.05+b.ty*.03)*.015)}
+  const inSel=new Set(sel?sel.map(([a,b])=>a+','+b):[]);
+  grid.forEach((col,i)=>col.forEach((b,j)=>{const sh=b.shake?Math.sin(t0*50)*cell*.08*b.shake:0,on=inSel.has(i+','+j);
+    if(sel&&!on)cx.globalAlpha=.55;
+    glossy(b.x+sh,b.y,cell*.45,COLS[b.k],on?1.06+Math.sin(t0*8)*.04:1+Math.sin(t0*2+b.tx*.05+b.ty*.03)*.015);cx.globalAlpha=1;
+    if(on){cx.strokeStyle='#fff';cx.lineWidth=Math.max(2,cell*.07);cx.beginPath();cx.arc(b.x,b.y,cell*.5,0,7);cx.stroke()}}));
+  if(sel){const n=sel.length,[a,b]=sel[0],o=grid[a][b];cx.font=`${Math.max(18,cell*.6)}px "Varela Round",system-ui,sans-serif`;cx.textAlign='center';cx.textBaseline='middle';
+    const tx=Math.max(40,Math.min(W-40,o.x)),ty=Math.max(oy+12,o.y-cell*.9);cx.lineWidth=5;cx.strokeStyle='#0c3d63';cx.strokeText('+'+n*(n-1),tx,ty);cx.fillStyle='#ffd23f';cx.fillText('+'+n*(n-1),tx,ty)}
   if(over>0&&over<3.2){cx.fillStyle='rgba(12,61,99,.35)';cx.fillRect(0,0,W,H);
     const p=1+Math.sin(t0*4)*.06,x=W/2,y=H*.62,R=Math.min(W,H)*.12*p;
     cx.fillStyle='#ffd23f';cx.beginPath();cx.arc(x,y,R,0,7);cx.fill();cx.fillStyle='#0c3d63';
@@ -195,12 +228,13 @@ function melDraw(){
 /* ---------- modes, input, loop ---------- */
 function start(m){ensureAudio();mode=m;menu.classList.add('hidden');homeBtn.classList.remove('hidden');parts=[];floats=[];
   if(m==='leni'){hud.classList.add('hidden');bubbles=[];pops=0;for(let i=0;i<8;i++)spawnBubble(false)}
-  else{hud.classList.remove('hidden');newBoard()}}
+  else{adult=m==='liat';hud.classList.remove('hidden');newBoard()}}
 document.getElementById('goLeni').addEventListener('click',()=>start('leni'));
 document.getElementById('goMel').addEventListener('click',()=>start('mel'));
+document.getElementById('goLiat').addEventListener('click',()=>start('liat'));
 homeBtn.addEventListener('click',e=>{e.stopPropagation();mode='menu';menu.classList.remove('hidden');homeBtn.classList.add('hidden');hud.classList.add('hidden')});
 function tapAt(px,py){const r=cv.getBoundingClientRect();const x=(px-r.left)*(W/r.width),y=(py-r.top)*(H/r.height);
-  if(mode==='leni')leniTap(x,y);else if(mode==='mel')melTap(x,y)}
+  if(mode==='leni')leniTap(x,y);else if(mode==='mel'||mode==='liat')melTap(x,y)}
 cv.addEventListener('touchstart',e=>{e.preventDefault();ensureAudio();for(const t of e.changedTouches)tapAt(t.clientX,t.clientY)},{passive:false});
 // in Leni's mode a finger sliding across the screen keeps popping
 cv.addEventListener('touchmove',e=>{e.preventDefault();if(mode==='leni')for(const t of e.changedTouches)tapAt(t.clientX,t.clientY)},{passive:false});
@@ -213,7 +247,7 @@ let last=performance.now();
 function frame(now){const dt=Math.min(1/30,(now-last)/1000);last=now;
   if(!document.hidden){t0+=dt;cx.setTransform(dpr,0,0,dpr,0,0);bg();
     if(mode==='leni'){leniUpdate(dt);leniDraw()}
-    else if(mode==='mel'){melUpdate(dt);melDraw()}
+    else if(mode==='mel'||mode==='liat'){melUpdate(dt);melDraw()}
     else{if(!bubbles.length)for(let i=0;i<8;i++)spawnBubble(false);leniUpdate(dt);leniDraw()}
     drawParts(dt)}
   requestAnimationFrame(frame)}
