@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Candy Pop</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Varela+Round&display=swap" rel="stylesheet">
+<style>
+/* VOICE: sweet, bouncy, fair — no lives, no shop, just levels
+   IDEA: a sweet-shop tray; match-3 with the classic striped, wrapped and colour-bomb candies
+   PICTURE: an 8x8 tray of glossy candies, each type its own colour AND shape
+   COLOUR and TYPE: raspberry-pink ground, cream tray, six candy colours; Varela Round
+   LAYOUT: score / moves / goal bar on top, board centred, end-of-level card over the board */
+:root{color-scheme:light}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#d9488f;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none;
+  font-family:"Varela Round",ui-rounded,system-ui,sans-serif;color:#4a1440}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+#top{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top) + 10px);z-index:2;display:flex;align-items:center;gap:8px;padding:0 12px;pointer-events:none}
+.pill{background:#fff;border-radius:16px;padding:6px 12px 4px;text-align:center;box-shadow:0 4px 0 rgba(74,20,64,.25);line-height:1.05}
+.pill small{display:block;font-size:12px;color:#a0457e}
+.pill b{font-weight:400;font-size:24px;white-space:nowrap}
+#goal{flex:1}
+#bar{height:8px;border-radius:4px;background:#f6d6e8;margin-top:4px;overflow:hidden}
+#bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ff7ab8,#ffb703);transition:width .3s}
+.btn{pointer-events:auto;width:48px;height:48px;border:0;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;
+  box-shadow:0 4px 0 rgba(74,20,64,.25);cursor:pointer;flex:none}
+.btn svg{width:26px;height:26px}
+.btn:focus-visible,#card button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#card{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:3;width:min(86vw,340px);background:#fff;border-radius:28px;
+  padding:24px 20px 20px;text-align:center;box-shadow:0 10px 0 rgba(74,20,64,.3)}
+#card h2{margin:0 0 6px;font-weight:400;font-size:34px;line-height:1.1}
+#card p{margin:0 0 16px;font-size:17px;color:#8a3a6e}
+#card button{border:0;border-radius:999px;background:#ff4f9a;color:#fff;font:inherit;font-size:22px;padding:12px 28px;min-height:48px;
+  box-shadow:0 5px 0 #b3245f;cursor:pointer}
+#card[hidden]{display:none}
+</style>
+<canvas id="c"></canvas>
+<div id="top">
+  <div class="pill"><small>Level</small><b id="lv">1</b></div>
+  <div class="pill"><small>Moves</small><b id="mv">20</b></div>
+  <div class="pill" id="goal"><small><span id="sc">0</span> / <span id="tg">1500</span></small><div id="bar"><i></i></div></div>
+  <button class="btn" id="mute" aria-label="Sound on"></button>
+</div>
+<div id="card" hidden><h2 id="ch">Level complete!</h2><p id="cp"></p><button id="cb">Next level</button></div>
+
+<script>
+{
+const cv=document.getElementById('c'),cx=cv.getContext('2d');
+const $=id=>document.getElementById(id);
+const N=8,TYPES=6,BOMB=6;
+let W,H,dpr,cell=40,ox=0,oy=0;
+function resize(){dpr=Math.min(window.devicePixelRatio||1,3);const r=cv.getBoundingClientRect();W=r.width||innerWidth;H=r.height||innerHeight;
+  cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
+  const top=90,avail=Math.min(W-16,H-top-20);cell=Math.floor(avail/N);ox=(W-cell*N)/2;oy=top+(H-top-20-cell*N)/2;
+  if(board)for(let r=0;r<N;r++)for(let c=0;c<N;c++){const k=board[r][c];if(k){k.x=c;k.y=r}}}
+let board=null;
+addEventListener('resize',resize);if(window.visualViewport)visualViewport.addEventListener('resize',resize);resize();
+
+/* ---------- sound ---------- */
+let ac=null,muted=false;try{muted=localStorage.getItem('cp-muted')==='1'}catch(e){}
+function ensureAudio(){if(!ac){try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch(e){ac=null}}if(ac&&ac.state==='suspended')ac.resume().catch(()=>{})}
+function tone(f1,f2,dur,type,vol,delay){if(!ac||muted)return;const t=ac.currentTime+(delay||0),o=ac.createOscillator(),g=ac.createGain();
+  o.type=type||'sine';o.frequency.setValueAtTime(f1,t);o.frequency.exponentialRampToValueAtTime(f2,t+dur);
+  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+dur+.05)}
+const NOTES=[523,587,659,784,880,1047,1175,1319,1568];
+const sfx={swap:()=>tone(400,600,.08,'sine',.08),no:()=>{tone(300,220,.1,'sine',.12);tone(220,300,.1,'sine',.1,.12)},
+  match:k=>{const f=NOTES[Math.min(k,NOTES.length-1)];tone(f,f,.12,'triangle',.14);tone(f*1.5,f*1.5,.18,'triangle',.08,.05)},
+  zap:()=>tone(1600,200,.3,'sawtooth',.06),boom:()=>tone(160,50,.35,'sine',.3),
+  win:()=>[523,659,784,1047,784,1047].forEach((f,i)=>tone(f,f,i>4?.5:.2,'triangle',.15,i*.11)),
+  lose:()=>[523,466,415,349].forEach((f,i)=>tone(f,f,i>2?.5:.22,'triangle',.13,i*.22))};
+const ICON_ON='<svg viewBox="0 0 24 24" fill="none" stroke="#4a1440" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#4a1440"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>';
+const ICON_OFF='<svg viewBox="0 0 24 24" fill="none" stroke="#4a1440" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#4a1440"/><path d="M17 9l5 6M22 9l-5 6"/></svg>';
+function paintMute(){$('mute').innerHTML=muted?ICON_OFF:ICON_ON;$('mute').setAttribute('aria-label',muted?'Sound off':'Sound on')}paintMute();
+$('mute').addEventListener('touchstart',e=>e.stopPropagation(),{passive:true});
+$('mute').addEventListener('click',()=>{muted=!muted;try{localStorage.setItem('cp-muted',muted?'1':'0')}catch(e){}paintMute();ensureAudio();sfx.swap()});
+
+/* ---------- candies ---------- */
+const CANDY=[{c:'#ff3b5c',d:'#b3123a'},{c:'#ff9a1f',d:'#c25e00'},{c:'#ffd83d',d:'#c99a00'},{c:'#3fcf6e',d:'#178a3e'},{c:'#3d8bff',d:'#1a4fb8'},{c:'#b45cff',d:'#6f2ab8'}];
+function shapePath(t,r){cx.beginPath();
+  if(t===0){cx.ellipse(0,0,r,r*.72,-.5,0,7)}                                   // jelly bean
+  else if(t===1){cx.moveTo(0,-r);cx.lineTo(r,0);cx.lineTo(0,r);cx.lineTo(-r,0);cx.closePath()} // lozenge
+  else if(t===2){cx.moveTo(0,-r);cx.bezierCurveTo(r*.9,-r*.1,r*.9,r,0,r);cx.bezierCurveTo(-r*.9,r,-r*.9,-r*.1,0,-r)} // drop
+  else if(t===3){if(cx.roundRect)cx.roundRect(-r*.85,-r*.85,r*1.7,r*1.7,r*.35);else cx.rect(-r*.85,-r*.85,r*1.7,r*1.7)} // square
+  else if(t===4){cx.arc(0,0,r*.92,0,7)}                                        // ball
+  else{for(let i=0;i<6;i++){const a=i*Math.PI/3-Math.PI/2;cx.lineTo(Math.cos(a)*r,Math.sin(a)*r)}cx.closePath()} // hexagon
+}
+function drawCandy(k,px,py){
+  const r=cell*.4*k.s;if(r<=.5)return;
+  cx.save();cx.translate(px,py);
+  if(k.t===BOMB){const g=cx.createRadialGradient(-r*.3,-r*.35,r*.1,0,0,r);g.addColorStop(0,'#8a5a3a');g.addColorStop(1,'#3b2010');
+    cx.fillStyle=g;cx.beginPath();cx.arc(0,0,r*.95,0,7);cx.fill();
+    for(let i=0;i<10;i++){const a=i*2.4+t0*.8,d=r*(.3+.5*((i*37)%10)/10);cx.fillStyle=CANDY[i%6].c;cx.beginPath();cx.ellipse(Math.cos(a)*d,Math.sin(a)*d,r*.12,r*.06,a,0,7);cx.fill()}
+    cx.restore();return}
+  const col=CANDY[k.t];
+  if(k.sp==='w'){cx.fillStyle=col.d;for(const s of[-1,1]){cx.beginPath();cx.moveTo(s*r*.6,0);cx.lineTo(s*r*1.15,-r*.45);cx.lineTo(s*r*1.15,r*.45);cx.closePath();cx.fill()}}
+  const g=cx.createRadialGradient(-r*.35,-r*.4,r*.1,0,0,r*1.1);g.addColorStop(0,'#fff');g.addColorStop(.25,col.c);g.addColorStop(1,col.d);
+  cx.fillStyle=g;shapePath(k.t,k.sp==='w'?r*.78:r);cx.fill();
+  if(k.sp==='h'||k.sp==='v'){cx.save();shapePath(k.t,r);cx.clip();cx.fillStyle='rgba(255,255,255,.75)';
+    for(let i=-3;i<=3;i++){if(k.sp==='h')cx.fillRect(-r,i*r*.32-r*.07,r*2,r*.14);else cx.fillRect(i*r*.32-r*.07,-r,r*.14,r*2)}cx.restore()}
+  cx.fillStyle='rgba(255,255,255,.6)';cx.beginPath();cx.ellipse(-r*.32,-r*.38,r*.14,r*.22,-.6,0,7);cx.fill();
+  cx.restore()}
+
+/* ---------- board logic ---------- */
+let uid=0;
+const mk=(t,sp)=>({t,sp:sp||null,x:0,y:0,s:1,id:uid++,die:0});
+const inB=(r,c)=>r>=0&&r<N&&c>=0&&c<N;
+function same(a,b){return a&&b&&a.t!==BOMB&&a.t===b.t}
+function findRuns(){const runs=[];
+  for(let r=0;r<N;r++){let c=0;while(c<N){let e=c+1;while(e<N&&same(board[r][c],board[r][e]))e++;if(e-c>=3)runs.push({dir:'h',cells:Array.from({length:e-c},(_,i)=>[r,c+i])});c=e}}
+  for(let c=0;c<N;c++){let r=0;while(r<N){let e=r+1;while(e<N&&same(board[r][c],board[e][c]))e++;if(e-r>=3)runs.push({dir:'v',cells:Array.from({length:e-r},(_,i)=>[r+i,c])});r=e}}
+  return runs}
+function fillNoMatches(){board=[];for(let r=0;r<N;r++){board.push([]);for(let c=0;c<N;c++){let t;
+  do{t=Math.floor(Math.random()*TYPES)}while((c>=2&&board[r][c-1].t===t&&board[r][c-2].t===t)||(r>=2&&board[r-1][c].t===t&&board[r-2][c].t===t));
+  const k=mk(t);k.x=c;k.y=r-N-2;board[r].push(k)}}}
+function swapIn(a,b){const t=board[a[0]][a[1]];board[a[0]][a[1]]=board[b[0]][b[1]];board[b[0]][b[1]]=t}
+function hasMove(){for(let r=0;r<N;r++)for(let c=0;c<N;c++)for(const [dr,dc] of[[0,1],[1,0]]){const r2=r+dr,c2=c+dc;if(!inB(r2,c2))continue;
+  if(board[r][c].t===BOMB||board[r2][c2].t===BOMB)return true;swapIn([r,c],[r2,c2]);const ok=findRuns().length>0;swapIn([r,c],[r2,c2]);if(ok)return true}return false}
+
+/* ---------- game state ---------- */
+let level=1,score=0,moves=20,target=1500,busy=false,sel=null,parts=[],floats=[],t0=0,shake=0;
+try{level=Math.max(1,+localStorage.getItem('cp-level')||1)}catch(e){}
+const goalFor=l=>1200+700*(l-1),movesFor=l=>20+Math.min(5,Math.floor((l-1)/2));
+function hud(){$('lv').textContent=level;$('mv').textContent=moves;$('sc').textContent=score;$('tg').textContent=target;
+  document.querySelector('#bar i').style.width=Math.min(100,score/target*100)+'%'}
+function startLevel(){score=0;moves=movesFor(level);target=goalFor(level);sel=null;busy=false;$('card').hidden=true;
+  do{fillNoMatches()}while(!hasMove());hud()}
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+function burst(x,y,n,col,spd){for(let i=0;i<n;i++){const a=Math.random()*Math.PI*2,s=spd*(.3+Math.random());
+  parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-spd*.3,life:1,c:col,sz:2+Math.random()*4})}}
+const px=c=>ox+(c+.5)*cell,py=r=>oy+(r+.5)*cell;
+
+/* clear a set of cells; specials inside it fire and add more cells */
+function expand(set,bombColour){const q=[...set];
+  while(q.length){const key=q.pop(),[r,c]=key.split(',').map(Number),k=board[r][c];if(!k||k.fired)continue;k.fired=true;
+    const add=(rr,cc)=>{if(inB(rr,cc)&&board[rr][cc]&&!set.has(rr+','+cc)){set.add(rr+','+cc);q.push(rr+','+cc)}};
+    if(k.sp==='h'){sfx.zap();for(let i=0;i<N;i++)add(r,i)}
+    if(k.sp==='v'){sfx.zap();for(let i=0;i<N;i++)add(i,c)}
+    if(k.sp==='w'){sfx.boom();shake=.3;for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++)add(r+dr,c+dc)}
+    if(k.t===BOMB){const t=bombColour??Math.floor(Math.random()*TYPES);for(let rr=0;rr<N;rr++)for(let cc=0;cc<N;cc++)if(board[rr][cc]&&board[rr][cc].t===t)add(rr,cc)}}
+  return set}
+async function removeCells(set,chain,keep){
+  let n=0;for(const key of set){if(keep&&keep.has(key))continue;const [r,c]=key.split(',').map(Number),k=board[r][c];if(!k)continue;
+    k.die=1;n++;burst(px(c),py(r),6,k.t===BOMB?'#fff':CANDY[k.t].c,cell*3)}
+  const pts=n*20*chain;score+=pts;
+  if(n){const [r,c]=[...set][0].split(',').map(Number);floats.push({x:px(c),y:py(r),txt:'+'+pts,t:1})}
+  sfx.match(chain);hud();
+  await wait(220);
+  for(const key of set){if(keep&&keep.has(key))continue;const [r,c]=key.split(',').map(Number);if(board[r][c]&&board[r][c].die)board[r][c]=null}}
+async function gravity(){
+  for(let c=0;c<N;c++){let w=N-1;for(let r=N-1;r>=0;r--)if(board[r][c]){const k=board[r][c];board[r][c]=null;board[w][c]=k;w--}
+    let spawn=0;for(let r=w;r>=0;r--){const k=mk(Math.floor(Math.random()*TYPES));k.x=c;k.y=-1-spawn;spawn++;board[r][c]=k}}
+  await wait(320)}
+/* resolve matches until the board is stable; `from` = cells just swapped (where specials are born) */
+async function resolve(from){
+  let chain=1;
+  for(;;){const runs=findRuns();if(!runs.length)break;
+    const set=new Set(),born=new Map();
+    for(const run of runs)for(const [r,c] of run.cells)set.add(r+','+c);
+    // L / T shapes -> wrapped candy at the crossing
+    for(const h of runs.filter(x=>x.dir==='h'))for(const v of runs.filter(x=>x.dir==='v')){
+      const cross=h.cells.find(([r,c])=>v.cells.some(([r2,c2])=>r===r2&&c===c2));
+      if(cross&&!born.has(cross.join(',')))born.set(cross.join(','),{t:board[cross[0]][cross[1]].t,sp:'w'})}
+    for(const run of runs){if(run.cells.some(([r,c])=>born.has(r+','+c)))continue;
+      const n=run.cells.length;if(n<4)continue;
+      const at=(from&&run.cells.find(([r,c])=>from.some(f=>f[0]===r&&f[1]===c)))||run.cells[Math.floor(n/2)];
+      const t=board[at[0]][at[1]].t;
+      born.set(at.join(','),n>=5?{t:BOMB,sp:null}:{t,sp:run.dir==='h'?'v':'h'})}
+    expand(set);
+    await removeCells(set,chain,new Set(born.keys()));
+    for(const [key,b] of born){const [r,c]=key.split(',').map(Number),k=mk(b.t,b.sp);k.x=c;k.y=r;k.s=.2;board[r][c]=k;burst(px(c),py(r),10,'#fff',cell*2)}
+    if(born.size)score+=born.size*60;
+    await gravity();chain++;from=null}
+  if(chain>3)floats.push({x:W/2,y:oy+cell*N*.45,txt:chain>5?'Sweet!!':'Tasty!',t:1.4,big:1})}
+async function trySwap(a,b){
+  if(busy||!inB(...b))return;busy=true;sel=null;ensureAudio();
+  const ka=board[a[0]][a[1]],kb=board[b[0]][b[1]];
+  swapIn(a,b);sfx.swap();await wait(160);
+  if(ka.t===BOMB||kb.t===BOMB){moves--;hud();
+    const set=new Set([a.join(','),b.join(',')]);
+    if(ka.t===BOMB&&kb.t===BOMB){for(let r=0;r<N;r++)for(let c=0;c<N;c++)set.add(r+','+c)}
+    else{const other=ka.t===BOMB?kb:ka;
+      if(other.sp){for(let r=0;r<N;r++)for(let c=0;c<N;c++)if(board[r][c].t===other.t&&!board[r][c].sp)board[r][c].sp=Math.random()<.5?'h':'v'}
+      expand(set,other.t)}
+    sfx.zap();shake=.25;await removeCells(set,1);await gravity();await resolve(null)}
+  else if(findRuns().length){moves--;hud();await resolve([a,b])}
+  else{sfx.no();swapIn(a,b);await wait(180);busy=false;return}
+  for(let r=0;r<N;r++)for(let c=0;c<N;c++)if(board[r][c])board[r][c].fired=false;
+  if(!hasMove()){floats.push({x:W/2,y:oy+cell*N/2,txt:'Shuffle!',t:1.2,big:1});await wait(500);
+    do{const all=board.flat();for(let i=all.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[all[i],all[j]]=[all[j],all[i]]}
+      for(let r=0;r<N;r++)for(let c=0;c<N;c++)board[r][c]=all[r*N+c]}while(findRuns().length||!hasMove());await wait(300)}
+  busy=false;checkEnd()}
+function checkEnd(){
+  if(score>=target){busy=true;sfx.win();for(let i=0;i<12;i++)burst(Math.random()*W,Math.random()*H*.5,14,CANDY[i%6].c,260);
+    const stars=moves>=6?3:moves>=3?2:1;
+    $('ch').textContent='Level '+level+' complete!';$('cp').textContent='★'.repeat(stars)+'☆'.repeat(3-stars)+'  ·  '+score+' points';$('cb').textContent='Next level';
+    level++;try{localStorage.setItem('cp-level',String(level))}catch(e){}
+    setTimeout(()=>{$('card').hidden=false},700)}
+  else if(moves<=0){busy=true;sfx.lose();$('ch').textContent='Out of moves';$('cp').textContent=score+' of '+target+' points';$('cb').textContent='Try again';
+    setTimeout(()=>{$('card').hidden=false},500)}}
+$('cb').addEventListener('click',()=>{ensureAudio();startLevel()});
+$('cb').addEventListener('touchstart',e=>e.stopPropagation(),{passive:true});
+
+/* ---------- input: swipe a candy, or tap one then a neighbour ---------- */
+let down=null;
+function cellAt(x,y){const r=cv.getBoundingClientRect(),X=(x-r.left)*(W/r.width),Y=(y-r.top)*(H/r.height);
+  const c=Math.floor((X-ox)/cell),rr=Math.floor((Y-oy)/cell);return inB(rr,c)?[rr,c]:null}
+function pDown(x,y){ensureAudio();if(busy)return;const at=cellAt(x,y);if(!at){sel=null;return}down={at,x,y,moved:false}}
+function pMove(x,y){if(!down||down.moved||busy)return;const dx=x-down.x,dy=y-down.y,th=cell*.35*(cv.getBoundingClientRect().width/W);
+  if(Math.max(Math.abs(dx),Math.abs(dy))<th)return;down.moved=true;
+  const [r,c]=down.at,to=Math.abs(dx)>Math.abs(dy)?[r,c+Math.sign(dx)]:[r+Math.sign(dy),c];trySwap(down.at,to)}
+function pUp(){if(!down)return;if(!down.moved&&!busy){const at=down.at;
+    if(sel&&Math.abs(sel[0]-at[0])+Math.abs(sel[1]-at[1])===1)trySwap(sel,at);else sel=(sel&&sel[0]===at[0]&&sel[1]===at[1])?null:at}
+  down=null}
+cv.addEventListener('touchstart',e=>{e.preventDefault();const t=e.changedTouches[0];pDown(t.clientX,t.clientY)},{passive:false});
+cv.addEventListener('touchmove',e=>{e.preventDefault();const t=e.changedTouches[0];pMove(t.clientX,t.clientY)},{passive:false});
+cv.addEventListener('touchend',e=>{e.preventDefault();pUp()},{passive:false});
+cv.addEventListener('mousedown',e=>pDown(e.clientX,e.clientY));
+addEventListener('mousemove',e=>pMove(e.clientX,e.clientY));
+addEventListener('mouseup',pUp);
+document.addEventListener('gesturestart',e=>e.preventDefault());
+
+/* ---------- draw loop ---------- */
+function draw(dt){
+  cx.setTransform(dpr,0,0,dpr,0,0);
+  const g=cx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#ff7ab8');g.addColorStop(1,'#b8306f');cx.fillStyle=g;cx.fillRect(0,0,W,H);
+  cx.fillStyle='rgba(255,255,255,.08)';for(let i=0;i<14;i++){cx.beginPath();cx.arc((i*97)%W,(i*151+t0*6)%H,6+i%4*4,0,7);cx.fill()}
+  const sh=shake>0?Math.sin(t0*60)*shake*10:0;shake=Math.max(0,shake-dt);cx.translate(sh,0);
+  cx.fillStyle='#fff4f8';cx.beginPath();if(cx.roundRect)cx.roundRect(ox-8,oy-8,cell*N+16,cell*N+16,22);else cx.rect(ox-8,oy-8,cell*N+16,cell*N+16);cx.fill();
+  for(let r=0;r<N;r++)for(let c=0;c<N;c++)if((r+c)%2){cx.fillStyle='#fde3ee';cx.fillRect(ox+c*cell,oy+r*cell,cell,cell)}
+  if(sel){cx.strokeStyle='#ff4f9a';cx.lineWidth=3;cx.beginPath();if(cx.roundRect)cx.roundRect(ox+sel[1]*cell+2,oy+sel[0]*cell+2,cell-4,cell-4,10);cx.stroke()}
+  cx.save();cx.beginPath();cx.rect(ox-8,oy-8,cell*N+16,cell*N+16);cx.clip();
+  if(board)for(let r=0;r<N;r++)for(let c=0;c<N;c++){const k=board[r][c];if(!k)continue;
+    k.x+=(c-k.x)*Math.min(1,dt*16);const dy=r-k.y;k.y+=Math.sign(dy)*Math.min(Math.abs(dy),dt*(10+Math.abs(dy)*6));
+    if(k.die){k.s=Math.max(0,k.s-dt*6)}else k.s+=(1-k.s)*Math.min(1,dt*10);
+    if(k.y>-1)drawCandy(k,px(k.x),py(k.y))}
+  cx.restore();
+  for(const p of parts){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=500*dt;p.life-=dt*1.5;cx.globalAlpha=Math.max(0,p.life);cx.fillStyle=p.c;cx.beginPath();cx.arc(p.x,p.y,p.sz,0,7);cx.fill()}
+  cx.globalAlpha=1;parts=parts.filter(p=>p.life>0);
+  for(const f of floats){f.t-=dt;f.y-=30*dt;const s=f.big?Math.min(54,W/7):Math.max(16,cell*.45);cx.globalAlpha=Math.min(1,f.t*2);
+    cx.font=s+'px "Varela Round",system-ui,sans-serif';cx.textAlign='center';cx.textBaseline='middle';cx.lineJoin='round';
+    cx.lineWidth=s/6;cx.strokeStyle='#4a1440';cx.strokeText(f.txt,f.x,f.y);cx.fillStyle=f.big?'#ffd83d':'#fff';cx.fillText(f.txt,f.x,f.y)}
+  cx.globalAlpha=1;floats=floats.filter(f=>f.t>0)}
+let last=performance.now();
+function frame(now){const dt=Math.min(1/30,(now-last)/1000);last=now;if(!document.hidden){t0+=dt;draw(dt)}requestAnimationFrame(frame)}
+document.addEventListener('visibilitychange',()=>{last=performance.now()});
+startLevel();requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
