@@ -98,9 +98,9 @@ const LEVELS=[
   {poms:3,build:(P,B,G)=>{P(820,0,110);P(920,0,110);B(870,110,150);G(870,0);G(870,130)}},
   {poms:3,build:(P,B,G)=>{P(760,0,100);P(850,0,100);B(805,100,130);G(805,0);
     P(930,0,140,'stone');P(1030,0,140,'stone');B(980,140,140,'stone');P(950,160,70);P(1010,160,70);B(980,230,100);G(980,0);G(980,160);G(980,250)}},
-  {poms:4,build:(P,B,G)=>{P(780,0,90);P(880,0,90);B(830,90,130);P(800,110,70);P(860,110,70);B(830,180,90);G(830,0);G(830,110);G(830,200);
+  {poms:5,build:(P,B,G)=>{P(780,0,90);P(880,0,90);B(830,90,130);P(800,110,70);P(860,110,70);B(830,180,90);G(830,0);G(830,110);G(830,200);
     P(960,0,90,'stone');P(1060,0,90,'stone');B(1010,90,130,'stone');P(980,110,90);P(1040,110,90);B(1010,200,100);G(1010,0);G(1010,110);G(1010,220)}},
-  {poms:4,build:(P,B,G)=>{P(700,0,160,'stone');P(760,0,160,'stone');B(730,160,100,'stone');G(730,180);
+  {poms:5,build:(P,B,G)=>{P(700,0,160,'stone');P(760,0,160,'stone');B(730,160,100,'stone');G(730,180);
     for(const x of[880,960,1040,1120])P(x,0,120);B(920,120,90);B(1080,120,90);B(1000,120,70);
     P(940,140,90);P(1060,140,90);B(1000,230,160,'stone');G(920,0);G(1000,0);G(1080,0);G(1000,140);G(1000,250)}}];
 
@@ -129,7 +129,7 @@ function hit(p){const a=p.bodyA,b=p.bodyB,n=p.collision.normal;
   const rv=Math.abs((a.velocity.x-b.velocity.x)*n.x+(a.velocity.y-b.velocity.y)*n.y);
   if(rv<1.2)return;sfx.thud(rv);
   const ma=a.isStatic?b.mass:a.mass,mb=b.isStatic?a.mass:b.mass,force=rv*rv*Math.min(ma,mb)*.05;
-  if(force<1.5)return;damage(a,force*(a.kind==='gloop'?2.2:1));damage(b,force*(b.kind==='gloop'?2.2:1))}
+  if(force<1.5)return;damage(a,force*(a.kind==='gloop'?3:1));damage(b,force*(b.kind==='gloop'?3:1))}
 function burst(x,y,n,cols,spd){for(let i=0;i<n;i++){const a=Math.random()*Math.PI*2,v=spd*(.3+Math.random());
   parts.push({x,y,vx:Math.cos(a)*v*60,vy:(Math.sin(a)*v-spd*.4)*60,life:1,c:cols[i%cols.length],sz:3+Math.random()*5})}}
 
@@ -141,7 +141,7 @@ function pMove(x,y){if(!drag)return;let [wx,wy]=toWorld(x,y);let dx=wx-SX,dy=wy-
   if(d>MAXPULL){dx*=MAXPULL/d;dy*=MAXPULL/d}pom.x=SX+dx;pom.y=Math.min(GROUND-20,SY+dy);drag={x:pom.x,y:pom.y}}
 function pUp(){if(!drag)return;drag=null;const dx=SX-pom.x,dy=SY-pom.y;
   if(Math.hypot(dx,dy)<15){pom.x=SX;pom.y=SY;return}
-  const b=Bodies.circle(pom.x,pom.y,20,{density:.004,friction:.5,restitution:.35,frictionAir:.002});b.kind='pom';
+  const b=Bodies.circle(pom.x,pom.y,20,{density:.006,friction:.5,restitution:.35,frictionAir:.002});b.kind='pom';
   Composite.add(engine.world,b);Body.setVelocity(b,{x:dx*POWER,y:dy*POWER});pom.body=b;pom.ready=false;
   poms--;paint();state='flying';flyT=0;settleT=0;oldTrail=trail;trail=[];sfx.launch()}
 function aim(){ // dotted preview of the path (ignores collisions)
