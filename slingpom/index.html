@@ -51,6 +51,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#8fd3ff;
   <div class="pill"><small>Score</small><b id="sc">0</b></div>
   <div class="pill" id="poms"></div>
   <div class="sp"></div>
+  <button class="btn" id="demo" aria-label="Show a winning play" style="width:auto;padding:0 14px;border-radius:23px;font-size:17px">▶ Demo</button>
   <button class="btn" id="retry" aria-label="Restart level">↻</button>
   <button class="btn" id="mute" aria-label="Sound on"></button>
 </div>
@@ -90,7 +91,7 @@ const sfx={stretch:()=>tone(200,320,.25,'sawtooth',.03),launch:()=>{tone(700,180
 const ICON_ON='<svg viewBox="0 0 24 24" fill="none" stroke="#3a2a1a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#3a2a1a"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>';
 const ICON_OFF='<svg viewBox="0 0 24 24" fill="none" stroke="#3a2a1a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#3a2a1a"/><path d="M17 9l5 6M22 9l-5 6"/></svg>';
 function paintMute(){$('mute').innerHTML=muted?ICON_OFF:ICON_ON;$('mute').setAttribute('aria-label',muted?'Sound off':'Sound on')}paintMute();
-for(const id of['mute','retry','cb'])$(id).addEventListener('touchstart',e=>e.stopPropagation(),{passive:true});
+for(const id of['mute','retry','cb','demo'])$(id).addEventListener('touchstart',e=>e.stopPropagation(),{passive:true});
 $('mute').addEventListener('click',()=>{muted=!muted;try{localStorage.setItem('sp-muted',muted?'1':'0')}catch(e){}paintMute();ensureAudio();sfx.thud(3)});
 
 /* ---------- levels: P(x,h,mat)=upright post on ground or on y, B(x,y,w,mat)=beam, G(x,y)=Gloop ---------- */
@@ -104,8 +105,10 @@ const LEVELS=[
     for(const x of[880,960,1040,1120])P(x,0,120);B(920,120,90);B(1080,120,90);B(1000,120,70);
     P(940,140,90);P(1060,140,90);B(1000,230,160,'stone');G(920,0);G(1000,0);G(1080,0);G(1000,140);G(1000,250)}}];
 
+/* winning plays found by an automated solver: pull-back offsets [dx,dy] from the pouch, one per Pom */
+const SOLUTIONS=[[[-113,41]],[[-91,79],[-113,39],[-120,6]],[[-85,53],[-91,79],[-116,29],[-108,53],[-116,29]],[[-58,105],[-101,65]]];
 /* ---------- world ---------- */
-let engine,level=0,score=0,poms=0,bodies=[],pom=null,state='ready',drag=null,parts=[],floats=[],t0=0,settleT=0,flyT=0,trail=[],oldTrail=[];
+let paused=false,demo=null,engine,level=0,score=0,poms=0,bodies=[],pom=null,state='ready',drag=null,parts=[],floats=[],t0=0,settleT=0,flyT=0,trail=[],oldTrail=[];
 try{level=Math.min(LEVELS.length-1,+localStorage.getItem('sp-level')||0)}catch(e){}
 const MAT={wood:{density:.0012,hp:9,c:'#d9a05b',d:'#a86a2c'},stone:{density:.004,hp:28,c:'#9aa3ad',d:'#5f6873'}};
 function build(){
@@ -118,7 +121,7 @@ function build(){
   LEVELS[level].build(P,B,G);
   Events.on(engine,'collisionStart',e=>{for(const p of e.pairs)hit(p)});
   poms=LEVELS[level].poms;pom=null;state='ready';settleT=0;oldTrail=[];trail=[];loadPom();paint()}
-function loadPom(){if(poms<=0){pom=null;return}pom={x:SX,y:SY,body:null,ready:true};state='ready'}
+function loadPom(){if(poms<=0){pom=null;return}pom={x:SX,y:SY,body:null,ready:true};state='ready';if(demo)paused=true} // demo: freeze physics so replay matches the solver step for step
 function paint(){$('lv').textContent=level+1;$('sc').textContent=score;$('poms').innerHTML='<small>Poms</small>'+'<i></i>'.repeat(Math.max(0,poms))}
 function damage(b,amount){if(!b||b.dead||!b.kind)return;b.hp-=amount;
   if(b.hp<=0){b.dead=true;Composite.remove(engine.world,b);bodies=bodies.filter(x=>x!==b);
@@ -135,7 +138,7 @@ function burst(x,y,n,cols,spd){for(let i=0;i<n;i++){const a=Math.random()*Math.P
 
 /* ---------- slingshot input ---------- */
 const MAXPULL=120,POWER=.155;
-function pDown(x,y){ensureAudio();if(state!=='ready'||!pom||!$('card').hidden)return;const [wx,wy]=toWorld(x,y);
+function pDown(x,y){ensureAudio();if(demo||state!=='ready'||!pom||!$('card').hidden)return;const [wx,wy]=toWorld(x,y);
   if(Math.hypot(wx-SX,wy-SY)<90){drag={x:wx,y:wy};sfx.stretch();$('hint').style.opacity=0}}
 function pMove(x,y){if(!drag)return;let [wx,wy]=toWorld(x,y);let dx=wx-SX,dy=wy-SY,d=Math.hypot(dx,dy);
   if(d>MAXPULL){dx*=MAXPULL/d;dy*=MAXPULL/d}pom.x=SX+dx;pom.y=Math.min(GROUND-20,SY+dy);drag={x:pom.x,y:pom.y}}
@@ -152,7 +155,17 @@ cv.addEventListener('touchmove',e=>{e.preventDefault();const t=e.changedTouches[
 cv.addEventListener('touchend',e=>{e.preventDefault();pUp()},{passive:false});
 cv.addEventListener('mousedown',e=>pDown(e.clientX,e.clientY));addEventListener('mousemove',e=>pMove(e.clientX,e.clientY));addEventListener('mouseup',pUp);
 document.addEventListener('gesturestart',e=>e.preventDefault());
-$('retry').addEventListener('click',()=>{ensureAudio();score=0;$('card').hidden=true;build()});
+$('retry').addEventListener('click',()=>{ensureAudio();demo=null;paused=false;score=0;$('card').hidden=true;build()});
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function runDemo(){ensureAudio();const run={};demo=run;$('card').hidden=true;score=0;build();$('hint').style.opacity=1;$('hint').textContent='Demo: watch a winning play';
+  for(const [dx,dy] of SOLUTIONS[level]){
+    while(demo===run&&state!=='ready'){if(state==='done')return;await sleep(50)}if(demo!==run)return;
+    paused=true;await sleep(400);sfx.stretch();
+    const t1=performance.now();while(demo===run){const k=Math.min(1,(performance.now()-t1)/900),e=1-(1-k)**3;
+      pom.x=SX+dx*e;pom.y=SY+dy*e;drag={x:pom.x,y:pom.y};if(k>=1)break;await sleep(16)}
+    if(demo!==run)return;await sleep(350);paused=false;pUp()}
+  while(demo===run&&state!=='done')await sleep(100)}
+$('demo').addEventListener('click',()=>{runDemo()});
 
 /* ---------- turn logic ---------- */
 function step(dt){
@@ -165,10 +178,11 @@ function step(dt){
 function endTurn(){const left=bodies.filter(b=>b.kind==='gloop').length;
   if(!left){const bonus=poms*10000;score+=bonus;paint();sfx.win();state='done';
     for(let i=0;i<10;i++)burst(Math.random()*WW,100+Math.random()*200,16,['#ffb627','#ff5d8f','#7ad3ff','#b37bff'],6);
+    if(demo){demo=null;$('hint').textContent='Pull Pom back and let go';card('Demo complete','That is one way to win. Your turn!','Play this level',()=>{score=0;build()});return}
     const last=level>=LEVELS.length-1;
     card(last?'You beat every level!':'Level '+(level+1)+' cleared!',(bonus?'+'+bonus+' for unused Poms · ':'')+score+' points',last?'Play again':'Next level',()=>{
       level=last?0:level+1;try{localStorage.setItem('sp-level',String(level))}catch(e){}score=last?0:score;build()})}
-  else if(poms<=0){state='done';sfx.lose();card('Out of Poms',left+(left>1?' Gloops':' Gloop')+' still wobbling','Try again',()=>{score=0;build()})}
+  else if(poms<=0){if(demo){demo=null}state='done';sfx.lose();card('Out of Poms',left+(left>1?' Gloops':' Gloop')+' still wobbling','Try again',()=>{score=0;build()})}
   else loadPom()}
 function card(h,p,b,fn){$('ch').textContent=h;$('cp').textContent=p;$('cb').textContent=b;$('cb').onclick=()=>{ensureAudio();$('card').hidden=true;fn()};
   setTimeout(()=>{$('card').hidden=false},700)}
@@ -233,7 +247,7 @@ function draw(dt){
   cx.globalAlpha=1;floats=floats.filter(f=>f.t>0)}
 let last=performance.now(),acc=0;
 function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;
-  if(!document.hidden){t0+=dt;acc+=dt;let n=0;while(acc>=1/60&&n<4){step(1/60);acc-=1/60;n++}if(n===4)acc=0;draw(dt)}
+  if(!document.hidden){t0+=dt;if(paused)acc=0;else{acc+=dt;let n=0;while(!paused&&acc>=1/60&&n<4){step(1/60);acc-=1/60;n++}if(n===4)acc=0}draw(dt)}
   requestAnimationFrame(frame)}
 document.addEventListener('visibilitychange',()=>{last=performance.now();acc=0});
 build();requestAnimationFrame(frame);
