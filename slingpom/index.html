@@ -41,13 +41,19 @@ html,body{margin:0;height:100%;overflow:hidden;background:#8fd3ff;
 #card h2{margin:0 0 6px;font-weight:400;font-size:32px;line-height:1.1}
 #card p{margin:0 0 16px;font-size:17px;color:#7a5a3a}
 #card button{border:0;border-radius:999px;background:#ff8a1f;color:#fff;font:inherit;font-size:21px;padding:11px 26px;min-height:48px;box-shadow:0 5px 0 #b85a00;cursor:pointer}
-#card[hidden]{display:none}
+#card[hidden],#pick[hidden]{display:none}
+#pick{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:4;width:min(86vw,340px);background:#fff;border-radius:26px;padding:20px;text-align:center;box-shadow:0 10px 0 rgba(58,42,26,.3)}
+#pick h2{margin:0 0 14px;font-weight:400;font-size:28px}
+#lvls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+#lvls button{aspect-ratio:1;border:0;border-radius:16px;background:#ff8a1f;color:#fff;font:inherit;font-size:28px;box-shadow:0 4px 0 #b85a00;cursor:pointer}
+#lvls button:disabled{background:#e6ddd2;color:#a8988a;box-shadow:0 4px 0 #cbbfb2;cursor:default}
+#lvls button.cur{outline:3px solid #3a2a1a;outline-offset:2px}
 #hint{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 10px);text-align:center;z-index:2;pointer-events:none;color:#fff;font-size:16px;
   text-shadow:0 2px 0 rgba(0,0,0,.35);transition:opacity .5s}
 </style>
 <canvas id="c"></canvas>
 <div id="top">
-  <div class="pill"><small>Level</small><b id="lv">1</b></div>
+  <button class="pill" id="lvbtn" aria-label="Choose level" style="pointer-events:auto;border:0;font:inherit;color:inherit;cursor:pointer"><small>Level</small><b id="lv">1</b> ▾</button>
   <div class="pill"><small>Score</small><b id="sc">0</b></div>
   <div class="pill" id="poms"></div>
   <div class="sp"></div>
@@ -56,6 +62,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#8fd3ff;
   <button class="btn" id="mute" aria-label="Sound on"></button>
 </div>
 <div id="hint">Pull Pom back and let go</div>
+<div id="pick" hidden><h2>Choose a level</h2><div id="lvls"></div></div>
 <div id="card" hidden><h2 id="ch"></h2><p id="cp"></p><button id="cb"></button></div>
 <script>/*!
  * matter-js 0.19.0 by @liabru
@@ -91,7 +98,7 @@ const sfx={stretch:()=>tone(200,320,.25,'sawtooth',.03),launch:()=>{tone(700,180
 const ICON_ON='<svg viewBox="0 0 24 24" fill="none" stroke="#3a2a1a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#3a2a1a"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>';
 const ICON_OFF='<svg viewBox="0 0 24 24" fill="none" stroke="#3a2a1a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#3a2a1a"/><path d="M17 9l5 6M22 9l-5 6"/></svg>';
 function paintMute(){$('mute').innerHTML=muted?ICON_OFF:ICON_ON;$('mute').setAttribute('aria-label',muted?'Sound off':'Sound on')}paintMute();
-for(const id of['mute','retry','cb','demo'])$(id).addEventListener('touchstart',e=>e.stopPropagation(),{passive:true});
+for(const id of['mute','retry','cb','demo','lvbtn','pick'])$(id).addEventListener('touchstart',e=>e.stopPropagation(),{passive:true});
 $('mute').addEventListener('click',()=>{muted=!muted;try{localStorage.setItem('sp-muted',muted?'1':'0')}catch(e){}paintMute();ensureAudio();sfx.thud(3)});
 
 /* ---------- levels: P(x,h,mat)=upright post on ground or on y, B(x,y,w,mat)=beam, G(x,y)=Gloop ---------- */
@@ -109,7 +116,7 @@ const LEVELS=[
 const SOLUTIONS=[[[-113,41]],[[-91,79],[-113,39],[-120,6]],[[-85,53],[-91,79],[-116,29],[-108,53],[-116,29]],[[-58,105],[-101,65]]];
 /* ---------- world ---------- */
 let paused=false,demo=null,engine,level=0,score=0,poms=0,bodies=[],pom=null,state='ready',drag=null,parts=[],floats=[],t0=0,settleT=0,flyT=0,trail=[],oldTrail=[];
-try{level=Math.min(LEVELS.length-1,+localStorage.getItem('sp-level')||0)}catch(e){}
+let maxLevel=0;try{level=Math.min(LEVELS.length-1,+localStorage.getItem('sp-level')||0);maxLevel=Math.max(level,+localStorage.getItem('sp-max')||0)}catch(e){}
 const MAT={wood:{density:.0012,hp:9,c:'#d9a05b',d:'#a86a2c'},stone:{density:.004,hp:28,c:'#9aa3ad',d:'#5f6873'}};
 function build(){
   engine=Engine.create();engine.gravity.y=1;engine.positionIterations=8;engine.velocityIterations=6;bodies=[];
@@ -165,7 +172,14 @@ async function runDemo(){ensureAudio();const run={};demo=run;$('card').hidden=tr
       pom.x=SX+dx*e;pom.y=SY+dy*e;drag={x:pom.x,y:pom.y};if(k>=1)break;await sleep(16)}
     if(demo!==run)return;await sleep(350);paused=false;pUp()}
   while(demo===run&&state!=='done')await sleep(100)}
-$('demo').addEventListener('click',()=>{runDemo()});
+$('demo').addEventListener('click',()=>{$('pick').hidden=true;runDemo()});
+// level picker: any level reached so far (level 1 always)
+$('lvbtn').addEventListener('click',()=>{ensureAudio();const box=$('lvls');box.innerHTML='';
+  LEVELS.forEach((_,i)=>{const b=document.createElement('button');b.textContent=i+1;b.disabled=i>maxLevel;if(i===level)b.className='cur';
+    b.setAttribute('aria-label','Level '+(i+1)+(i>maxLevel?' (locked)':''));
+    b.addEventListener('click',()=>{$('pick').hidden=true;demo=null;paused=false;level=i;score=0;$('card').hidden=true;
+      try{localStorage.setItem('sp-level',String(level))}catch(e){}build()});box.appendChild(b)});
+  $('pick').hidden=!$('pick').hidden});
 
 /* ---------- turn logic ---------- */
 function step(dt){
@@ -181,7 +195,7 @@ function endTurn(){const left=bodies.filter(b=>b.kind==='gloop').length;
     if(demo){demo=null;$('hint').textContent='Pull Pom back and let go';card('Demo complete','That is one way to win. Your turn!','Play this level',()=>{score=0;build()});return}
     const last=level>=LEVELS.length-1;
     card(last?'You beat every level!':'Level '+(level+1)+' cleared!',(bonus?'+'+bonus+' for unused Poms · ':'')+score+' points',last?'Play again':'Next level',()=>{
-      level=last?0:level+1;try{localStorage.setItem('sp-level',String(level))}catch(e){}score=last?0:score;build()})}
+      level=last?0:level+1;maxLevel=Math.max(maxLevel,last?LEVELS.length-1:level);try{localStorage.setItem('sp-level',String(level));localStorage.setItem('sp-max',String(maxLevel))}catch(e){}score=last?0:score;build()})}
   else if(poms<=0){if(demo){demo=null}state='done';sfx.lose();card('Out of Poms',left+(left>1?' Gloops':' Gloop')+' still wobbling','Try again',()=>{score=0;build()})}
   else loadPom()}
 function card(h,p,b,fn){$('ch').textContent=h;$('cp').textContent=p;$('cb').textContent=b;$('cb').onclick=()=>{ensureAudio();$('card').hidden=true;fn()};
