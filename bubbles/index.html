@@ -153,7 +153,7 @@ function leniDraw(){for(const b of bubbles)soap(b.x,b.y,b.r*(.4+.6*b.grow),(b.hu
 /* ---------- Mel mode: Bubble Breaker (SameGame) ---------- */
 const LEVELS=[{c:6,r:8,k:3},{c:7,r:9,k:3},{c:7,r:9,k:4},{c:8,r:10,k:4},{c:8,r:11,k:5}];
 let lvl=0,grid=[],score=0,best=0,cell=40,ox=0,oy=0,over=0,cleared=false,busy=0;
-/* Liat (adult) mode: classic Bubble Breaker — 10x13, 5 colours, tap once to select (shows points), tap again to pop, one-step undo */
+/* Liat (adult) mode: classic Bubble Breaker — 10x13, 5 colours, one tap pops a group, one-step undo */
 const ADULT={c:10,r:13,k:5};let adult=false,sel=null,undo=null;
 const L=()=>adult?ADULT:LEVELS[Math.min(lvl,LEVELS.length-1)];
 try{lvl=Math.min(LEVELS.length-1,+localStorage.getItem('bb-lvl')||0)}catch(e){}
@@ -188,7 +188,6 @@ function melTap(x,y){
   if(!grid[i]||!grid[i][j])return;
   const g=groupAt(i,j);
   if(g.length<2){grid[i][j].shake=.5;sel=null;sfx.no();return}
-  if(adult&&!(sel&&sel.some(([a,b])=>a===i&&b===j))){sel=g;sfx.bloop(2);return}   // first tap selects
   sel=null;
   if(adult)undo={g:grid.map(c=>c.map(b=>b.k)),score};
   const n=g.length,pts=n*(n-1),col=COLS[grid[i][j].k];
