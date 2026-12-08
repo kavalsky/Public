@@ -34,11 +34,26 @@ html,body{margin:0;height:100%;overflow:hidden;background:#05010f;
 #card h1{margin:0;font-weight:400;font-size:clamp(26px,9vw,44px);line-height:1.2;color:#ff4fd8;text-shadow:0 0 12px #ff4fd8,3px 3px 0 #3a0a6a}
 #card p{margin:0;font-size:12px;line-height:2;color:#c9b8ff}
 #card button{border:0;border-radius:6px;background:#5ff;color:#05010f;font:inherit;font-size:14px;padding:16px 22px;min-height:48px;box-shadow:0 0 18px rgba(85,255,255,.6);cursor:pointer}
-#card[hidden]{display:none}
+#card[hidden],#entry[hidden]{display:none}
+#board{width:min(100%,300px);font-size:11px;line-height:1}
+#board h2{margin:0 0 10px;font-weight:400;font-size:11px;color:#ffd23f}
+#board ol{list-style:none;margin:0;padding:0;display:grid;gap:9px}
+#board li{display:grid;grid-template-columns:2.2em minmax(0,1fr) auto;gap:8px;align-items:baseline;color:#c9b8ff}
+#board li b{font-weight:400;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
+#board li span{color:#5ff;font-variant-numeric:tabular-nums}
+#board li.me b,#board li.me span{color:#ffd23f}
+#board small{display:block;margin-top:10px;color:#7a6aa8;font-size:8px;line-height:1.6}
+#entry{display:flex;flex-direction:column;align-items:center;gap:10px}
+#entry label{font-size:11px;line-height:1.8;color:#ffd23f}
+#nm{width:220px;font:inherit;font-size:16px;text-align:center;text-transform:uppercase;background:#0b0330;color:#fff;border:2px solid #5ff;border-radius:6px;padding:10px}
+#nm:focus{outline:2px solid #ff4fd8;outline-offset:2px}
+#entry button{border:0;border-radius:6px;background:#ff4fd8;color:#05010f;font:inherit;font-size:12px;padding:12px 18px;min-height:44px;cursor:pointer}
 </style>
 <canvas id="c"></canvas>
 <button id="mute" aria-label="Sound on"></button>
-<div id="card"><h1 id="ct">STAR<br>SWARM</h1><p id="cp">Drag anywhere to fly<br>Your ship fires by itself</p><button id="cb">START</button></div>
+<div id="card"><h1 id="ct">STAR<br>SWARM</h1><p id="cp">Drag anywhere to fly<br>Your ship fires by itself</p>
+  <form id="entry" hidden><label for="nm">NEW TOP SCORE!<br>ENTER YOUR NAME</label><input id="nm" maxlength="10" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done"><button id="save" type="submit">SAVE</button></form>
+  <div id="board"></div><button id="cb">START</button></div>
 
 <script>
 {
@@ -65,7 +80,7 @@ const sfx={pew:()=>tone(1400,300,.09,'square',.04),hit:()=>boom(.35,.25),die:()=
 const ICON_ON='<svg viewBox="0 0 24 24" fill="none" stroke="#5ff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#5ff"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>';
 const ICON_OFF='<svg viewBox="0 0 24 24" fill="none" stroke="#5ff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#5ff"/><path d="M17 9l5 6M22 9l-5 6"/></svg>';
 function paintMute(){$('mute').innerHTML=muted?ICON_OFF:ICON_ON;$('mute').setAttribute('aria-label',muted?'Sound off':'Sound on')}paintMute();
-for(const id of['mute','cb'])$(id).addEventListener('touchstart',e=>e.stopPropagation(),{passive:true});
+for(const id of['mute','cb','save','nm'])$(id).addEventListener('touchstart',e=>e.stopPropagation(),{passive:true});
 $('mute').addEventListener('click',()=>{muted=!muted;try{localStorage.setItem('ss-muted',muted?'1':'0')}catch(e){}paintMute();ensureAudio();sfx.pew()});
 
 /* ---------- pixel sprites (original designs): '#'=main, '+'=accent, 'o'=eye ---------- */
@@ -79,6 +94,38 @@ function sprite(rows,x,y,px,col,acc){const h=rows.length,w=rows[0].length;
   for(let r=0;r<h;r++)for(let c=0;c<w;c++){const ch=rows[r][c];if(ch==='.')continue;
     cx.fillStyle=ch==='#'?col:ch==='+'?acc:'#fff';cx.fillRect(Math.round(x+(c-w/2)*px),Math.round(y+(r-h/2)*px),Math.ceil(px),Math.ceil(px))}}
 
+/* ---------- leaderboard: shared online (Firestore REST) when FIREBASE_PROJECT is set, otherwise kept on this device ---------- */
+const FIREBASE_PROJECT='';   // e.g. 'star-swarm-12345' — see setup notes
+const FS=FIREBASE_PROJECT?`https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT}/databases/(default)/documents`:'';
+let top=[],online=false,lastSaved=null;
+function localTop(){try{return JSON.parse(localStorage.getItem('ss-top')||'[]')}catch(e){return[]}}
+async function loadTop(){
+  if(FS){try{const r=await fetch(FS+':runQuery',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({structuredQuery:{from:[{collectionId:'swarm'}],orderBy:[{field:{fieldPath:'score'},direction:'DESCENDING'}],limit:5}})});
+    if(!r.ok)throw 0;const j=await r.json();
+    top=j.filter(x=>x.document).map(x=>({name:x.document.fields.name.stringValue,score:+x.document.fields.score.integerValue,wave:+(x.document.fields.wave?.integerValue||0),id:x.document.name}));
+    online=true;renderBoard();return}catch(e){online=false}}
+  top=localTop();renderBoard()}
+async function saveScore(name,score,wave){
+  const rec={name,score,wave};
+  if(FS&&online){try{const r=await fetch(FS+'/swarm',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({fields:{name:{stringValue:name},score:{integerValue:String(score)},wave:{integerValue:String(wave)},at:{timestampValue:new Date().toISOString()}}})});
+    if(r.ok){const j=await r.json();lastSaved=j.name;await loadTop();return}}catch(e){}}
+  const t=localTop();rec.id='l'+Date.now();t.push(rec);t.sort((a,b)=>b.score-a.score);try{localStorage.setItem('ss-top',JSON.stringify(t.slice(0,5)))}catch(e){}
+  lastSaved=rec.id;top=t.slice(0,5);renderBoard()}
+function qualifies(sc){return sc>0&&(top.length<5||sc>top[top.length-1].score)}
+function renderBoard(){const b=$('board');b.innerHTML='';const h=document.createElement('h2');h.textContent=online?'WORLD TOP 5':'TOP 5';b.appendChild(h);
+  const ol=document.createElement('ol');
+  for(let i=0;i<5;i++){const e=top[i],li=document.createElement('li');if(e&&e.id===lastSaved)li.className='me';
+    const n=document.createElement('span');n.textContent=(i+1)+'.';n.style.color='#7a6aa8';
+    const nm=document.createElement('b');nm.textContent=e?e.name:'---';const sc=document.createElement('span');sc.textContent=e?e.score:'';
+    li.append(n,nm,sc);ol.appendChild(li)}
+  b.appendChild(ol);if(!online){const sm=document.createElement('small');sm.textContent=FS?'Offline: showing scores on this device':'Scores on this device';b.appendChild(sm)}}
+$('entry').addEventListener('submit',async e=>{e.preventDefault();const name=($('nm').value||'').toUpperCase().replace(/[^A-Z0-9 .\-!א-ת]/g,'').trim().slice(0,10)||'PLAYER';
+  try{localStorage.setItem('ss-name',name)}catch(err){}$('save').disabled=true;$('save').textContent='SAVING…';
+  await saveScore(name,score,wave);$('entry').hidden=true;$('save').disabled=false;$('save').textContent='SAVE';$('cb').hidden=false;$('nm').blur()});
+loadTop();
+
 /* ---------- game state ---------- */
 const stars=Array.from({length:90},()=>({x:Math.random()*WW,y:Math.random()*WH,v:20+Math.random()*90,c:['#fff','#9cf','#f9c','#ff9'][Math.floor(Math.random()*4)]}));
 let state='title',score=0,hi=0,lives=3,wave=0,t0=0,ship,shots=[],bombs=[],aliens=[],parts=[],texts=[],sway=0,diveT=0,fireT=0,respawnT=0,waveT=0,nextLife=7000;
@@ -88,7 +135,7 @@ function makeWave(){wave++;aliens=[];const L=[['king',[2,5]],['manta',[1,2,3,4,5
   L.forEach(([k,cols],row)=>cols.forEach(col=>aliens.push({k,row,col,x:0,y:-40-row*30,state:'enter',t:-col*.06-row*.12,path:null,hp:k==='king'?2:1,fireCD:0})));
   waveT=1.8;diveT=2.5;sfx.wave()}
 function slot(a){return{x:WW/2+(a.col-3.5)*38+Math.sin(sway)*22,y:90+a.row*34}}
-function start(){ensureAudio();$('card').hidden=true;state='play';score=0;lives=3;wave=0;nextLife=7000;shots=[];bombs=[];parts=[];texts=[];newShip();makeWave()}
+function start(){ensureAudio();if(!$('entry').hidden)return;$('card').hidden=true;state='play';score=0;lives=3;wave=0;nextLife=7000;shots=[];bombs=[];parts=[];texts=[];newShip();makeWave()}
 $('cb').addEventListener('click',start);
 
 /* ---------- input: drag anywhere, ship follows relative to finger ---------- */
@@ -99,7 +146,7 @@ cv.addEventListener('touchmove',e=>{e.preventDefault();if(!drag)return;for(const
   if(ship)ship.x=Math.max(16,Math.min(WW-16,ship.x+(x-drag.lx)*1.15));drag.lx=x}},{passive:false});
 cv.addEventListener('touchend',e=>{e.preventDefault();drag=null},{passive:false});
 cv.addEventListener('mousemove',e=>{if(ship&&state==='play')ship.x=Math.max(16,Math.min(WW-16,wx(e.clientX)))});
-addEventListener('keydown',e=>{keys[e.key]=true;if(e.key===' '&&state!=='play'&&!$('card').hidden)start()});addEventListener('keyup',e=>{keys[e.key]=false});
+addEventListener('keydown',e=>{if(e.target&&e.target.id==='nm')return;keys[e.key]=true;if(e.key===' '&&state!=='play'&&!$('card').hidden)start()});addEventListener('keyup',e=>{keys[e.key]=false});
 
 /* ---------- dives: a loop out of the formation, then a weaving run at the ship ---------- */
 function startDive(a,lead){a.state='dive';a.t=0;const dir=a.x<WW/2?-1:1;a.dir=dir;a.ax=a.x;a.ay=a.y;a.tx=ship?ship.x:WW/2;a.fireCD=.4+Math.random()*.6;a.lead=lead;sfx.dive()}
@@ -157,8 +204,11 @@ function update(dt){
     if(hit){ship.alive=false;lives--;respawnT=2;boomAt(ship.x,ship.y,'#5ff',40);sfx.die()}}
   for(const a of aliens)if(a.flash)a.flash=Math.max(0,a.flash-dt);
   if(!aliens.length&&state==='play'){bombs=[];makeWave()}}
-function gameOver(){state='over';ship=null;sfx.over();$('ct').innerHTML='GAME<br>OVER';$('cp').innerHTML='Score '+score+'<br>High score '+hi;$('cb').textContent='PLAY AGAIN';
-  setTimeout(()=>{$('card').hidden=false},900)}
+function gameOver(){state='over';ship=null;sfx.over();$('ct').innerHTML='GAME<br>OVER';$('cp').innerHTML='Score '+score+' · Wave '+wave;$('cb').textContent='PLAY AGAIN';
+  lastSaved=null;renderBoard();
+  setTimeout(async()=>{await loadTop();const q=qualifies(score);$('entry').hidden=!q;$('cb').hidden=q;
+    if(q){let n='';try{n=localStorage.getItem('ss-name')||''}catch(e){}$('nm').value=n;sfx.extra()}
+    $('card').hidden=false;if(q)setTimeout(()=>{try{$('nm').focus();$('nm').select()}catch(e){}},50)},900)}
 
 /* ---------- draw ---------- */
 function text(t,x,y,size,col,align){cx.font=size+'px "Press Start 2P",monospace';cx.fillStyle=col;cx.textAlign=align||'left';cx.textBaseline='top';cx.fillText(t,x,y)}
@@ -179,7 +229,9 @@ function draw(){
   for(const t of texts){cx.globalAlpha=Math.min(1,t.t*2);text(t.txt,t.x,t.y,10,'#5ff','center')}cx.globalAlpha=1;
   // HUD
   text('SCORE',12,10,9,'#ff4fd8');text(String(score),12,24,12,'#fff');
-  text('HIGH',WW-12,10,9,'#ff4fd8','right');text(String(hi),WW-12,24,12,'#fff','right');
+  const best=top[0]&&top[0].score>=hi?top[0]:null;
+  text(best?(online?'WORLD ':'')+'TOP':'HIGH',WW-12,10,9,'#ff4fd8','right');text(String(best?best.score:hi),WW-12,24,12,'#fff','right');
+  if(best)text(best.name,WW-12,42,8,'#ffd23f','right');
   if(state==='play'||state==='over'){for(let i=0;i<Math.min(lives-(ship&&ship.alive?1:0),5);i++)sprite(SPR.ship,20+i*24,WH-18,2,'#5ff','#ff4fd8');
     for(let i=0;i<Math.min(wave,10);i++){cx.fillStyle=i%5===4?'#ffd23f':'#ff4fd8';cx.fillRect(WW-64-i*0+(i%5)*10,WH-26+(i>=5?-10:0),6,8)}}
   if(waveT>0&&state==='play'){cx.globalAlpha=Math.min(1,waveT*2);text('WAVE '+wave,WW/2,WH*.45,16,'#ffd23f','center');cx.globalAlpha=1}}
