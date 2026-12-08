@@ -95,7 +95,7 @@ function sprite(rows,x,y,px,col,acc){const h=rows.length,w=rows[0].length;
     cx.fillStyle=ch==='#'?col:ch==='+'?acc:'#fff';cx.fillRect(Math.round(x+(c-w/2)*px),Math.round(y+(r-h/2)*px),Math.ceil(px),Math.ceil(px))}}
 
 /* ---------- leaderboard: shared online (Firestore REST) when FIREBASE_PROJECT is set, otherwise kept on this device ---------- */
-const FIREBASE_PROJECT='';   // e.g. 'star-swarm-12345' — see setup notes
+const FIREBASE_PROJECT='star-swarm-34b5c';   // e.g. 'star-swarm-12345' — see setup notes
 const FS=FIREBASE_PROJECT?`https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT}/databases/(default)/documents`:'';
 let top=[],online=false,lastSaved=null;
 function localTop(){try{return JSON.parse(localStorage.getItem('ss-top')||'[]')}catch(e){return[]}}
