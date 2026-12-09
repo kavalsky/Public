@@ -97,22 +97,34 @@ function sprite(rows,x,y,px,col,acc){const h=rows.length,w=rows[0].length;
 /* ---------- leaderboard: shared online (Firestore REST) when FIREBASE_PROJECT is set, otherwise kept on this device ---------- */
 const FIREBASE_PROJECT='star-swarm-34b5c';   // e.g. 'star-swarm-12345' — see setup notes
 const FS=FIREBASE_PROJECT?`https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT}/databases/(default)/documents`:'';
-let top=[],online=false,lastSaved=null;
-function localTop(){try{return JSON.parse(localStorage.getItem('ss-top')||'[]')}catch(e){return[]}}
+let top=[],online=false,lastSaved=null,keptBest=0;
+/* one entry per player: each player's best is stored in doc swarm/<NAME>; older random-id docs are merged by name */
+function bestPerName(list){const m=new Map();for(const e of list){const o=m.get(e.name);if(!o||e.score>o.score)m.set(e.name,e)}
+  return[...m.values()].sort((a,b)=>b.score-a.score)}
+function localTop(){try{return bestPerName(JSON.parse(localStorage.getItem('ss-top')||'[]'))}catch(e){return[]}}
+function docUrl(name){return FS+'/swarm/'+encodeURIComponent(name)}
 async function loadTop(){
   if(FS){try{const r=await fetch(FS+':runQuery',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({structuredQuery:{from:[{collectionId:'swarm'}],orderBy:[{field:{fieldPath:'score'},direction:'DESCENDING'}],limit:5}})});
+      body:JSON.stringify({structuredQuery:{from:[{collectionId:'swarm'}],orderBy:[{field:{fieldPath:'score'},direction:'DESCENDING'}],limit:50}})});
     if(!r.ok)throw 0;const j=await r.json();
-    top=j.filter(x=>x.document).map(x=>({name:x.document.fields.name.stringValue,score:+x.document.fields.score.integerValue,wave:+(x.document.fields.wave?.integerValue||0),id:x.document.name}));
+    top=bestPerName(j.filter(x=>x.document).map(x=>({name:x.document.fields.name.stringValue,score:+x.document.fields.score.integerValue,wave:+(x.document.fields.wave?.integerValue||0),id:x.document.name}))).slice(0,5);
     online=true;renderBoard();return}catch(e){online=false}}
-  top=localTop();renderBoard()}
+  top=localTop().slice(0,5);renderBoard()}
 async function saveScore(name,score,wave){
-  const rec={name,score,wave};
-  if(FS&&online){try{const r=await fetch(FS+'/swarm',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({fields:{name:{stringValue:name},score:{integerValue:String(score)},wave:{integerValue:String(wave)},at:{timestampValue:new Date().toISOString()}}})});
-    if(r.ok){const j=await r.json();lastSaved=j.name;await loadTop();return}}catch(e){}}
-  const t=localTop();rec.id='l'+Date.now();t.push(rec);t.sort((a,b)=>b.score-a.score);try{localStorage.setItem('ss-top',JSON.stringify(t.slice(0,5)))}catch(e){}
-  lastSaved=rec.id;top=t.slice(0,5);renderBoard()}
+  keptBest=0;
+  if(FS&&online){try{
+      const g=await fetch(docUrl(name));
+      if(g.ok){const d=await g.json(),old=+d.fields.score.integerValue;
+        if(old>=score){keptBest=old;lastSaved=d.name;await loadTop();return}}
+      else if(g.status!==404)throw 0;
+      const r=await fetch(docUrl(name),{method:'PATCH',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({fields:{name:{stringValue:name},score:{integerValue:String(score)},wave:{integerValue:String(wave)},at:{timestampValue:new Date().toISOString()}}})});
+      if(r.ok){const j=await r.json();lastSaved=j.name;await loadTop();return}}catch(e){}}
+  const t=localTop(),o=t.find(e=>e.name===name);
+  if(o&&o.score>=score){keptBest=o.score;lastSaved=o.id}
+  else{const rec={name,score,wave,id:'l'+Date.now()};const u=t.filter(e=>e.name!==name);u.push(rec);u.sort((a,b)=>b.score-a.score);
+    try{localStorage.setItem('ss-top',JSON.stringify(u.slice(0,20)))}catch(e){}lastSaved=rec.id}
+  top=localTop().slice(0,5);renderBoard()}
 function qualifies(sc){return sc>0&&(top.length<5||sc>top[top.length-1].score)}
 function renderBoard(){const b=$('board');b.innerHTML='';const h=document.createElement('h2');h.textContent=online?'WORLD TOP 5':'TOP 5';b.appendChild(h);
   const ol=document.createElement('ol');
@@ -121,9 +133,9 @@ function renderBoard(){const b=$('board');b.innerHTML='';const h=document.create
     const nm=document.createElement('b');nm.textContent=e?e.name:'---';const sc=document.createElement('span');sc.textContent=e?e.score:'';
     li.append(n,nm,sc);ol.appendChild(li)}
   b.appendChild(ol);if(!online){const sm=document.createElement('small');sm.textContent=FS?'Offline: showing scores on this device':'Scores on this device';b.appendChild(sm)}}
-$('entry').addEventListener('submit',async e=>{e.preventDefault();const name=($('nm').value||'').toUpperCase().replace(/[^A-Z0-9 .\-!א-ת]/g,'').trim().slice(0,10)||'PLAYER';
+$('entry').addEventListener('submit',async e=>{e.preventDefault();const name=($('nm').value||'').toUpperCase().replace(/[^A-Z0-9 .\-!א-ת]/g,'').trim().slice(0,10).replace(/^\.+$/,'')||'PLAYER';
   try{localStorage.setItem('ss-name',name)}catch(err){}$('save').disabled=true;$('save').textContent='SAVING…';
-  await saveScore(name,score,wave);$('entry').hidden=true;$('save').disabled=false;$('save').textContent='SAVE';$('cb').hidden=false;$('nm').blur()});
+  await saveScore(name,score,wave);if(keptBest)$('cp').innerHTML='Score '+score+' · Wave '+wave+'<br>'+name+' best stays '+keptBest;$('entry').hidden=true;$('save').disabled=false;$('save').textContent='SAVE';$('cb').hidden=false;$('nm').blur()});
 loadTop();
 
 /* ---------- game state ---------- */
