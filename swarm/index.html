@@ -114,6 +114,10 @@ async function loadTop(){
     const all=bestPerName(j.filter(x=>x.document).map(x=>({name:x.document.fields.name.stringValue,score:+x.document.fields.score.integerValue,wave:+(x.document.fields.wave?.integerValue||0),id:x.document.name})));best=new Map(all.map(e=>[e.name,e.score]));top=all.slice(0,5);
     online=true;renderBoard();return}catch(e){online=false}}
   const l=localTop();best=new Map(l.map(e=>[e.name,e.score]));top=l.slice(0,5);renderBoard()}
+/* random per-browser id, saved with each score as 'dev' (not a hardware id; resets if site data is cleared) */
+const DEV=(()=>{let d='';try{d=localStorage.getItem('ss-dev')||''}catch(e){}
+  if(!/^[a-z0-9-]{8,40}$/.test(d)){d=(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,14));try{localStorage.setItem('ss-dev',d)}catch(e){}}
+  return d})();
 async function saveScore(name,score,wave){
   keptBest=0;
   if(FS&&online){try{
@@ -121,8 +125,10 @@ async function saveScore(name,score,wave){
       if(g.ok){const d=await g.json(),old=+d.fields.score.integerValue;
         if(old>=score){keptBest=old;lastSaved=d.name;await loadTop();return}}
       else if(g.status!==404)throw 0;
-      const r=await fetch(docUrl(name),{method:'PATCH',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({fields:{name:{stringValue:name},score:{integerValue:String(score)},wave:{integerValue:String(wave)},at:{timestampValue:new Date().toISOString()}}})});
+      const fields={name:{stringValue:name},score:{integerValue:String(score)},wave:{integerValue:String(wave)},at:{timestampValue:new Date().toISOString()},dev:{stringValue:DEV}};
+      const put=f=>fetch(docUrl(name),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({fields:f})});
+      let r=await put(fields);
+      if(r.status===403){delete fields.dev;r=await put(fields)}  // rules not yet updated to allow 'dev'
       if(r.ok){const j=await r.json();lastSaved=j.name;await loadTop();return}}catch(e){}}
   const t=localTop(),o=t.find(e=>e.name===name);
   if(o&&o.score>=score){keptBest=o.score;lastSaved=o.id}
