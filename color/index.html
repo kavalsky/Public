@@ -28,11 +28,12 @@ html,body{margin:0;height:100%;overflow:hidden;background:#efe6ff;
 .screen[hidden]{display:none}
 #gallery{padding:calc(env(safe-area-inset-top) + 14px) 14px calc(env(safe-area-inset-bottom) + 14px);overflow-y:auto;touch-action:pan-y}
 #gallery h1{margin:0 0 14px;text-align:center;font-weight:400;font-size:clamp(34px,10vw,52px);color:#fff;text-shadow:0 4px 0 #7a4fd1}
-#shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:14px;max-width:900px;margin:0 auto;width:100%}
-#shelf button{position:relative;aspect-ratio:5/6;border:0;border-radius:20px;background:#fff;padding:8px;box-shadow:0 6px 0 #c9b6f0;cursor:pointer}
-#shelf button:active{transform:translateY(4px);box-shadow:0 2px 0 #c9b6f0}
-#shelf svg{width:100%;height:100%}
-#shelf .done{position:absolute;top:6px;right:8px;font-size:24px;color:#ffb627;text-shadow:0 2px 0 rgba(0,0,0,.15)}
+#gallery .sh{max-width:900px;width:100%;margin:6px auto 10px;font-weight:400;font-size:22px;color:#7a4fd1;text-align:right}
+.shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:14px;max-width:900px;margin:0 auto 18px;width:100%;flex:none}
+.shelf button{position:relative;aspect-ratio:5/6;border:0;border-radius:20px;background:#fff;padding:8px;box-shadow:0 6px 0 #c9b6f0;cursor:pointer}
+.shelf button:active{transform:translateY(4px);box-shadow:0 2px 0 #c9b6f0}
+.shelf svg{width:100%;height:100%}
+.shelf .done{position:absolute;top:6px;right:8px;font-size:24px;color:#ffb627;text-shadow:0 2px 0 rgba(0,0,0,.15)}
 #bar{display:flex;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top) + 10px) 12px 6px}
 #bar .sp{flex:1}
 .btn{position:relative;width:52px;height:52px;border:0;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 0 #c9b6f0;cursor:pointer;flex:none}
@@ -53,7 +54,7 @@ button:focus-visible{outline:3px solid #3b2a5a;outline-offset:3px}
 @keyframes yay{0%{transform:scale(.3);opacity:0}20%{transform:scale(1.15);opacity:1}80%{transform:scale(1);opacity:1}100%{transform:scale(1);opacity:0}}
 #yay[hidden]{display:none}
 </style>
-<section class="screen" id="gallery"><h1>ספר צביעה</h1><div id="shelf"></div></section>
+<section class="screen" id="gallery"><h1>ספר צביעה</h1><h2 class="sh">תמונות קלות</h2><div id="shelf" class="shelf"></div><h2 class="sh">תמונות מאתגרות</h2><div id="shelf2" class="shelf"></div></section>
 <section class="screen" id="paint" hidden>
   <div id="bar">
     <button class="btn" id="back" aria-label="Back to pictures"><svg viewBox="0 0 24 24" fill="none" stroke="#3b2a5a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5" fill="#ffd23f"/><rect x="14" y="3" width="7" height="7" rx="1.5" fill="#ff7fbf"/><rect x="3" y="14" width="7" height="7" rx="1.5" fill="#3fcf6e"/><rect x="14" y="14" width="7" height="7" rx="1.5" fill="#3d8bff"/></svg></button>
@@ -106,7 +107,68 @@ const P={
   ['path',{d:'M110 225l18 60M190 225l-18 60','data-line':1},0],['path',{d:'M150 30c-60 0-90 45-90 95 0 50 35 85 50 100h80c15-15 50-50 50-100 0-50-30-95-90-95z'}],
   ['path',{d:'M150 30c-25 0-40 45-40 95 0 50 10 85 18 100h44c8-15 18-50 18-100 0-50-15-95-40-95z'}],['path',{d:'M150 30c-8 0-12 45-12 95s3 85 6 100h12c3-15 6-50 6-100s-4-95-12-95z'}],
   ['rect',{x:120,y:285,width:60,height:45,rx:6}],['path',{d:'M120 300h60M120 315h60','data-line':1},0]]}};
-const ORDER=['house','flower','fish','car','cat','cupcake','balloon','rocket'];
+/* second shelf: more detailed scenes (all original drawings) */
+const petals=(cx,cy,R,r,n)=>Array.from({length:n},(_,i)=>['circle',{cx:+(cx+Math.cos(i*2*Math.PI/n-Math.PI/2)*R).toFixed(1),cy:+(cy+Math.sin(i*2*Math.PI/n-Math.PI/2)*R).toFixed(1),r}]);
+const flame=(x,y)=>['path',{d:`M${x} ${y-18}c6 8 9 13 9 18a9 9 0 0 1-18 0c0-5 3-10 9-18z`}];
+const star5=(x,y,R)=>['polygon',{points:Array.from({length:10},(_,i)=>{const a=-Math.PI/2+i*Math.PI/5,r=i%2?R*.45:R;return(x+Math.cos(a)*r).toFixed(1)+','+(y+Math.sin(a)*r).toFixed(1)}).join(' ')}];
+const cloud=(x,y,k)=>['path',{d:`M${x} ${y}c0-${12*k} ${16*k}-${16*k} ${24*k}-${6*k} ${8*k}-${10*k} ${26*k}-${4*k} ${24*k} ${8*k} ${12*k} 0 ${12*k} ${16*k} 0 ${16*k}h-${44*k}c-${10*k} 0-${12*k}-${14*k}-${4*k}-${18*k}z`}];
+Object.assign(P,{
+ castle:{items:[['rect',{x:0,y:0,width:300,height:250}],['circle',{cx:40,cy:45,r:22}],cloud(190,55,1.2),['rect',{x:0,y:250,width:300,height:110}],
+  ['polygon',{points:'135,290 165,290 195,360 105,360'}],['circle',{cx:22,cy:282,r:18}],['circle',{cx:278,cy:282,r:18}],
+  ['path',{d:'M65 60V34M235 60V34','data-line':1},0],['polygon',{points:'65,34 88,41 65,48'}],['polygon',{points:'235,34 258,41 235,48'}],
+  ['rect',{x:40,y:120,width:50,height:170}],['rect',{x:210,y:120,width:50,height:170}],['polygon',{points:'32,122 65,60 98,122'}],['polygon',{points:'202,122 235,60 268,122'}],
+  ...[92,120,148,176].map(x=>['rect',{x,y:146,width:20,height:16}]),['rect',{x:90,y:160,width:120,height:130}],
+  ['rect',{x:56,y:150,width:18,height:28,rx:9}],['rect',{x:226,y:150,width:18,height:28,rx:9}],['rect',{x:56,y:210,width:18,height:28,rx:9}],['rect',{x:226,y:210,width:18,height:28,rx:9}],
+  ['circle',{cx:150,cy:192,r:13}],['path',{d:'M122 290v-44a28 28 0 0 1 56 0v44z'}],['path',{d:'M136 290v-50M150 290v-58M164 290v-50','data-line':1},0]]},
+ garden:{items:[['rect',{x:0,y:0,width:300,height:230}],['rect',{x:0,y:230,width:300,height:130}],['circle',{cx:255,cy:52,r:26}],cloud(40,60,1.1),
+  ...[0,1,2,3,4,5,6].map(i=>{const x=6+i*42;return['polygon',{points:`${x},258 ${x},205 ${x+14},190 ${x+28},205 ${x+28},258`}]}),['rect',{x:0,y:220,width:300,height:12}],
+  ['rect',{x:58,y:240,width:8,height:90}],['rect',{x:146,y:220,width:8,height:110}],['rect',{x:234,y:250,width:8,height:80}],
+  ['ellipse',{cx:48,cy:295,rx:16,ry:7,transform:'rotate(-30 48 295)'}],['ellipse',{cx:165,cy:285,rx:16,ry:7,transform:'rotate(30 165 285)'}],['ellipse',{cx:252,cy:300,rx:16,ry:7,transform:'rotate(30 252 300)'}],
+  ...petals(62,235,18,13,5),['circle',{cx:62,cy:235,r:11}],...petals(150,210,22,15,6),['circle',{cx:150,cy:210,r:13}],...petals(238,245,17,12,5),['circle',{cx:238,cy:245,r:10}],
+  ['ellipse',{cx:105,cy:95,rx:20,ry:14,transform:'rotate(-25 105 95)'}],['ellipse',{cx:139,cy:95,rx:20,ry:14,transform:'rotate(25 139 95)'}],
+  ['ellipse',{cx:108,cy:118,rx:14,ry:10,transform:'rotate(25 108 118)'}],['ellipse',{cx:136,cy:118,rx:14,ry:10,transform:'rotate(-25 136 118)'}],['ellipse',{cx:122,cy:106,rx:5,ry:20}],
+  ['path',{d:'M119 87c-4-10-8-14-14-14M125 87c4-10 8-14 14-14','data-line':1},0],
+  ['path',{d:'M195 342c0-10 10-16 30-16h30c6 0 10 6 10 16z'}],['circle',{cx:240,cy:318,r:20}],['path',{d:'M240 318m-8 0a8 8 0 1 0 8-8','data-line':1},0]]},
+ sea:{items:[['rect',{x:0,y:0,width:300,height:360}],['path',{d:'M0 300c40-15 80 10 120 0s80-15 120 0 60 10 60 10v50H0z'}],
+  ['path',{d:'M30 305c-10-40 15-60 0-100s10-60 5-80c18 25 5 55 15 90s-8 55-5 90z'}],['path',{d:'M270 300c-8-30 12-45 0-75s8-45 4-60c14 18 4 42 12 68s-6 42-4 67z'}],['path',{d:'M215 305c0-30 8-40 2-60 10 12 14 30 8 60z'}],
+  ['polygon',{points:'240,150 280,118 276,150 280,182'}],['path',{d:'M140 112c18-30 55-32 70-10z'}],['ellipse',{cx:175,cy:150,rx:70,ry:44}],
+  ['path',{d:'M155 108c12 26 12 58 0 84l-16-4c10-24 10-52 0-76z'}],['path',{d:'M195 110c12 25 12 56 0 80l-14-2c9-24 9-50 0-74z'}],['circle',{cx:128,cy:140,r:11}],['circle',{cx:130,cy:140,r:4.5,'data-ink':1},0],
+  ['polygon',{points:'78,215 98,200 98,230'}],['ellipse',{cx:60,cy:215,rx:22,ry:13}],['polygon',{points:'128,250 145,238 145,262'}],['ellipse',{cx:113,cy:250,rx:18,ry:11}],
+  star5(160,320,22),['path',{d:'M230 335c-20 0-28-30-6-34 6-14 30-14 36 0 22 4 14 34-6 34z'}],['path',{d:'M236 335v-28M248 335v-26','data-line':1},0],
+  ['circle',{cx:95,cy:95,r:10}],['circle',{cx:110,cy:65,r:7}],['circle',{cx:98,cy:40,r:5}],['circle',{cx:60,cy:150,r:8}]]},
+ train:{items:[['rect',{x:0,y:0,width:300,height:250}],['circle',{cx:262,cy:40,r:22}],['rect',{x:0,y:250,width:300,height:110}],
+  ['path',{d:'M0 300h300M0 312h300','data-line':1},0],...[10,40,70,100,130,160,190,220,250,280].map(x=>['rect',{x,y:296,width:12,height:22,rx:2}]),
+  ['circle',{cx:225,cy:105,r:14}],['circle',{cx:245,cy:82,r:18}],['circle',{cx:270,cy:58,r:12}],
+  ['rect',{x:10,y:200,width:70,height:70,rx:6}],['rect',{x:20,y:212,width:22,height:22,rx:4}],['rect',{x:48,y:212,width:22,height:22,rx:4}],
+  ['rect',{x:88,y:200,width:70,height:70,rx:6}],['rect',{x:98,y:212,width:22,height:22,rx:4}],['rect',{x:126,y:212,width:22,height:22,rx:4}],
+  ['rect',{x:166,y:205,width:84,height:65,rx:20}],['rect',{x:212,y:150,width:56,height:120,rx:6}],['rect',{x:206,y:140,width:68,height:16,rx:4}],
+  ['rect',{x:224,y:165,width:32,height:30,rx:4}],['rect',{x:182,y:168,width:18,height:37}],['rect',{x:176,y:158,width:30,height:12,rx:3}],
+  ['polygon',{points:'166,270 150,290 166,290'}],['path',{d:'M80 245h8M158 245h8','data-line':1},0],
+  ...[[28,278],[62,278],[106,278],[140,278],[190,278],[230,282]].map(([x,y],i)=>['circle',{cx:x,cy:y,r:i==5?16:12}]),
+  ...[[28,278],[62,278],[106,278],[140,278],[190,278],[230,282]].map(([x,y])=>['circle',{cx:x,cy:y,r:4}])]},
+ owl:{items:[['rect',{x:0,y:0,width:300,height:360}],['circle',{cx:240,cy:60,r:34}],star5(50,50,12),star5(120,30,9),star5(190,110,8),star5(30,140,8),
+  ['path',{d:'M0 290c60-10 120-14 180-8 40 4 80 2 120-6v20c-40 8-80 10-120 6-60-6-120-2-180 8z'}],
+  ['ellipse',{cx:225,cy:262,rx:24,ry:10,transform:'rotate(-25 225 262)'}],['ellipse',{cx:262,cy:300,rx:24,ry:10,transform:'rotate(20 262 300)'}],['ellipse',{cx:40,cy:268,rx:24,ry:10,transform:'rotate(25 40 268)'}],
+  ['polygon',{points:'100,128 92,92 124,116'}],['polygon',{points:'200,128 208,92 176,116'}],['ellipse',{cx:150,cy:200,rx:66,ry:88}],['ellipse',{cx:150,cy:225,rx:40,ry:55}],
+  ['ellipse',{cx:92,cy:215,rx:20,ry:48,transform:'rotate(12 92 215)'}],['ellipse',{cx:208,cy:215,rx:20,ry:48,transform:'rotate(-12 208 215)'}],
+  ['circle',{cx:124,cy:158,r:26}],['circle',{cx:176,cy:158,r:26}],['circle',{cx:124,cy:158,r:14}],['circle',{cx:176,cy:158,r:14}],
+  ['circle',{cx:126,cy:158,r:6,'data-ink':1},0],['circle',{cx:178,cy:158,r:6,'data-ink':1},0],['polygon',{points:'142,178 158,178 150,194'}],
+  ['path',{d:'M138 220l6 6 6-6 6 6 6-6M138 240l6 6 6-6 6 6 6-6','data-line':1},0],['ellipse',{cx:130,cy:288,rx:12,ry:7}],['ellipse',{cx:170,cy:288,rx:12,ry:7}]]},
+ boat:{items:[['rect',{x:0,y:0,width:300,height:220}],['circle',{cx:60,cy:55,r:26}],cloud(170,50,1.1),cloud(230,95,.8),
+  ['path',{d:'M210 220c10-25 40-30 60-10 10-6 22-4 30 2v8z'}],['path',{d:'M248 205c2-30 6-50 2-70','fill':'none','data-line':1},0],['path',{d:'M250 135c-20-10-36-4-44 6 16-4 30-2 44-6zM250 135c18-14 34-10 42 0-14-4-28-2-42 0z'}],
+  ['rect',{x:0,y:220,width:300,height:140}],['path',{d:'M0 250c25-10 50 10 75 0s50 10 75 0 50 10 75 0 50 10 75 0v14c-25 10-50-10-75 0s-50-10-75 0-50-10-75 0-50-10-75 0z'}],
+  ['path',{d:'M0 300c25-10 50 10 75 0s50 10 75 0 50 10 75 0 50 10 75 0v14c-25 10-50-10-75 0s-50-10-75 0-50-10-75 0-50-10-75 0z'}],
+  ['path',{d:'M122 60v175','data-line':1},0],['polygon',{points:'126,68 126,215 200,215'}],['polygon',{points:'118,85 118,215 66,215'}],['polygon',{points:'122,60 148,48 122,40'}],
+  ['path',{d:'M50 228h150l-22 34H74z'}],['rect',{x:62,y:238,width:126,height:8}],['circle',{cx:150,cy:252,r:5}],['circle',{cx:100,cy:252,r:5}],
+  ['path',{d:'M30 120q8-8 16 0q8-8 16 0M200 150q6-6 12 0q6-6 12 0','fill':'none','data-line':1},0]]},
+ menorah:{items:[['rect',{x:0,y:0,width:300,height:270}],['rect',{x:0,y:270,width:300,height:90}],
+  ['path',{d:'M90 262h120l-14-22h-92z'}],['rect',{x:142,y:150,width:16,height:92}],['rect',{x:30,y:140,width:240,height:14,rx:6}],
+  ...[38,64,90,116,176,202,228,254].map(x=>['rect',{x:x-6,y:96,width:12,height:44,rx:3}]),['rect',{x:144,y:76,width:12,height:64,rx:3}],
+  ...[38,64,90,116,176,202,228,254].map(x=>flame(x,92)),flame(150,72),
+  ['polygon',{points:'40,300 70,300 70,330 55,350 40,330'}],['rect',{x:51,y:284,width:8,height:16}],['path',{d:'M50 310h10M55 310v14','data-line':1},0],
+  ['ellipse',{cx:230,cy:322,rx:40,ry:24}],['path',{d:'M194 316c8-14 64-14 72 0-6 6-14 2-18 6s-14 0-18 4-12-2-18 0-12-4-18-10z'}],['circle',{cx:230,cy:312,r:7}],
+  star5(150,32,16)]}});
+const ORDER=['house','flower','fish','car','cat','cupcake','balloon','rocket'],ORDER2=['castle','garden','sea','train','owl','boat','menorah'];
 const COLORS=[['red','#ff3b4f'],['orange','#ff9a1f'],['yellow','#ffd23f'],['green','#3fcf6e'],['blue','#3d8bff'],['purple','#b45cff'],['pink','#ff7fbf'],['brown','#9a5a2a'],['gray','#a8b0ba'],['black','#2b2b2b'],['white','#ffffff']];
 
 /* ---------- audio: colour names (recorded) + soft effects ---------- */
@@ -136,10 +198,11 @@ function buildSVG(key,fills,interactive){const svg=document.createElementNS(NS,'
 const regionCount=k=>P[k].items.filter(x=>x[2]!==0).length;
 
 /* ---------- gallery ---------- */
-function showGallery(){$('paint').hidden=true;$('gallery').hidden=false;const shelf=$('shelf');shelf.innerHTML='';
-  for(const k of ORDER){const f=load(k),b=document.createElement('button');b.setAttribute('aria-label','Picture: '+k);b.appendChild(buildSVG(k,f,false));
+function showGallery(){$('paint').hidden=true;$('gallery').hidden=false;
+  for(const [id,list] of [['shelf',ORDER],['shelf2',ORDER2]]){const shelf=$(id);shelf.innerHTML='';
+  for(const k of list){const f=load(k),b=document.createElement('button');b.setAttribute('aria-label','Picture: '+k);b.appendChild(buildSVG(k,f,false));
     if(Object.keys(f).length>=regionCount(k)){const s=document.createElement('span');s.className='done';s.textContent='★';b.appendChild(s)}
-    b.addEventListener('click',()=>{ensureAudio();open(k)});shelf.appendChild(b)}}
+    b.addEventListener('click',()=>{ensureAudio();open(k)});shelf.appendChild(b)}}}
 
 /* ---------- colouring page ---------- */
 let cur=null,fills={},hist=[],colour=COLORS[0],celebrated=false;
