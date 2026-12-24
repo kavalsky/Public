@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="he">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>הציורים של לני</title>
+<style>
+/* VOICE: calm, joyful, toddler-proof — every touch makes colour and a soft note
+   IDEA: a big sheet of paper and magic rainbow paint that sparkles
+   PICTURE: the whole screen is the paper; strokes glow and twinkle
+   COLOUR and TYPE: warm white paper, saturated rainbow paint, chunky colour pots; no reading needed
+   LAYOUT: paper edge to edge, colour pots along the bottom, hold-to-clear (grown-ups) top-left, sound top-right */
+:root{color-scheme:light}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#fffaf0;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none;font-family:system-ui,sans-serif}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+#fx{pointer-events:none}
+.btn{position:fixed;top:calc(env(safe-area-inset-top) + 10px);z-index:3;width:52px;height:52px;border:0;border-radius:50%;background:rgba(255,255,255,.92);
+  display:flex;align-items:center;justify-content:center;box-shadow:0 3px 8px rgba(0,0,0,.15);cursor:pointer;touch-action:none}
+.btn svg{width:28px;height:28px}
+#clear{left:calc(env(safe-area-inset-left) + 10px)}
+#mute{right:calc(env(safe-area-inset-right) + 10px)}
+#ring{position:absolute;inset:-4px;width:60px;height:60px;pointer-events:none}
+#pots{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 10px);z-index:3;display:flex;justify-content:center;gap:10px;flex-wrap:wrap;padding:0 10px;pointer-events:none}
+#pots button{pointer-events:auto;width:54px;height:54px;border-radius:50%;border:4px solid #fff;box-shadow:0 3px 8px rgba(0,0,0,.2);cursor:pointer;transition:transform .15s;touch-action:none}
+#pots button.on{transform:scale(1.22);border-color:#333}
+.btn:focus-visible,#pots button:focus-visible{outline:3px solid #333;outline-offset:3px}
+</style>
+<canvas id="paper"></canvas>
+<canvas id="fx"></canvas>
+<button class="btn" id="clear" aria-label="Hold to start a new picture">
+  <svg viewBox="0 0 24 24" fill="none" stroke="#555" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" fill="#fff"/><path d="M14 3v5h5"/><path d="M12 11v6M9 14h6"/></svg>
+  <svg id="ring" viewBox="0 0 60 60"><circle cx="30" cy="30" r="27" fill="none" stroke="#ff4f9a" stroke-width="5" stroke-dasharray="170" stroke-dashoffset="170" stroke-linecap="round" transform="rotate(-90 30 30)"/></svg>
+</button>
+<button class="btn" id="mute" aria-label="Sound on"></button>
+<div id="pots"></div>
+
+<script>
+{
+const paper=document.getElementById('paper'),pc=paper.getContext('2d'),fx=document.getElementById('fx'),fc=fx.getContext('2d'),$=id=>document.getElementById(id);
+let W,H,dpr;
+function resize(){const old=W?pc.getImageData(0,0,paper.width,paper.height):null,ow=paper.width,oh=paper.height;
+  dpr=Math.min(window.devicePixelRatio||1,2);W=innerWidth;H=innerHeight;
+  for(const c of[paper,fx]){c.width=Math.round(W*dpr);c.height=Math.round(H*dpr)}
+  pc.setTransform(dpr,0,0,dpr,0,0);fc.setTransform(dpr,0,0,dpr,0,0);blank();
+  if(old){const tmp=document.createElement('canvas');tmp.width=ow;tmp.height=oh;tmp.getContext('2d').putImageData(old,0,0);pc.save();pc.setTransform(1,0,0,1,0,0);pc.drawImage(tmp,0,0);pc.restore()}}
+function blank(){pc.save();pc.setTransform(1,0,0,1,0,0);pc.fillStyle='#fffaf0';pc.fillRect(0,0,paper.width,paper.height);pc.restore()}
+addEventListener('resize',resize);resize();
+
+/* ---------- soft musical notes while painting ---------- */
+let ac=null,muted=false;try{muted=localStorage.getItem('lp-muted')==='1'}catch(e){}
+function ensureAudio(){if(!ac){try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch(e){ac=null}}if(ac&&ac.state==='suspended')ac.resume().catch(()=>{})}
+const PENTA=[262,294,330,392,440,523,587,659,784,880,1047];
+function note(y){if(!ac||muted)return;const f=PENTA[Math.max(0,Math.min(PENTA.length-1,Math.floor((1-y/H)*PENTA.length)))];
+  const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.value=f;
+  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.09,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+.45);
+  o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+.5)}
+function chime(){if(!ac||muted)return;[784,988,1175,1568].forEach((f,i)=>{const t=ac.currentTime+i*.08,o=ac.createOscillator(),g=ac.createGain();o.type='triangle';o.frequency.value=f;
+  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.08,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+.4);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+.45)})}
+const ICON_ON='<svg viewBox="0 0 24 24" fill="none" stroke="#555" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#555"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>';
+const ICON_OFF='<svg viewBox="0 0 24 24" fill="none" stroke="#555" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#555"/><path d="M17 9l5 6M22 9l-5 6"/></svg>';
+function paintMute(){$('mute').innerHTML=muted?ICON_OFF:ICON_ON;$('mute').setAttribute('aria-label',muted?'Sound off':'Sound on')}paintMute();
+$('mute').addEventListener('click',()=>{muted=!muted;try{localStorage.setItem('lp-muted',muted?'1':'0')}catch(e){}paintMute();ensureAudio();chime()});
+
+/* ---------- colour pots (rainbow first) ---------- */
+const POTS=['rainbow','#ff3b4f','#ff9a1f','#ffd23f','#3fcf6e','#3d8bff','#b45cff','#ff7fbf','#6b4a2a'];
+let colour='rainbow',hue=0;
+for(const c of POTS){const b=document.createElement('button');b.setAttribute('aria-label',c==='rainbow'?'Rainbow paint':'Colour');
+  b.style.background=c==='rainbow'?'conic-gradient(#ff3b4f,#ff9a1f,#ffd23f,#3fcf6e,#3d8bff,#b45cff,#ff3b4f)':c;if(c===colour)b.className='on';
+  const pick=e=>{e.preventDefault();e.stopPropagation();ensureAudio();colour=c;for(const x of $('pots').children)x.classList.toggle('on',x===b);chime()};
+  b.addEventListener('touchstart',pick,{passive:false});b.addEventListener('mousedown',pick);$('pots').appendChild(b)}
+
+/* ---------- painting: every finger its own stroke ---------- */
+const strokes=new Map(),sparks=[];
+function colourFor(s){if(colour!=='rainbow')return colour;s.h=(s.h+4)%360;return `hsl(${s.h},95%,58%)`}
+function begin(id,x,y){ensureAudio();const s={x,y,h:hue,last:0,size:22+Math.random()*6};hue=(hue+60)%360;strokes.set(id,s);dab(s,x,y);note(y)}
+function dab(s,x,y){const c=colourFor(s);pc.fillStyle=c;pc.beginPath();pc.arc(x,y,s.size,0,7);pc.fill();spark(x,y,c,4)}
+function moveTo(id,x,y){const s=strokes.get(id);if(!s)return;const d=Math.hypot(x-s.x,y-s.y);if(d<2)return;
+  const c=colourFor(s),w=Math.max(18,Math.min(40,s.size+ (14-d)*.6));
+  pc.strokeStyle=c;pc.lineWidth=w*2;pc.lineCap='round';pc.lineJoin='round';pc.beginPath();pc.moveTo(s.x,s.y);pc.lineTo(x,y);pc.stroke();
+  pc.strokeStyle='rgba(255,255,255,.35)';pc.lineWidth=w*.5;pc.beginPath();pc.moveTo(s.x-w*.25,s.y-w*.25);pc.lineTo(x-w*.25,y-w*.25);pc.stroke();   // glossy highlight
+  s.x=x;s.y=y;s.size=w;spark(x,y,c,1+Math.floor(d/12));
+  const now=performance.now();if(now-s.last>140){s.last=now;note(y)}}
+function end(id){strokes.delete(id)}
+function spark(x,y,c,n){for(let i=0;i<n;i++){const a=Math.random()*Math.PI*2,v=30+Math.random()*90;sparks.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:1,c,r:2+Math.random()*4,star:Math.random()<.4})}}
+paper.addEventListener('touchstart',e=>{e.preventDefault();for(const t of e.changedTouches)begin(t.identifier,t.clientX,t.clientY)},{passive:false});
+paper.addEventListener('touchmove',e=>{e.preventDefault();for(const t of e.changedTouches)moveTo(t.identifier,t.clientX,t.clientY)},{passive:false});
+paper.addEventListener('touchend',e=>{e.preventDefault();for(const t of e.changedTouches)end(t.identifier)},{passive:false});
+paper.addEventListener('touchcancel',e=>{for(const t of e.changedTouches)end(t.identifier)});
+let mdown=false;paper.addEventListener('mousedown',e=>{mdown=true;begin('m',e.clientX,e.clientY)});
+addEventListener('mousemove',e=>{if(mdown)moveTo('m',e.clientX,e.clientY)});addEventListener('mouseup',()=>{mdown=false;end('m')});
+document.addEventListener('gesturestart',e=>e.preventDefault());
+
+/* ---------- new picture: grown-ups hold the button for 1 second ---------- */
+const ring=document.querySelector('#ring circle');let holdT=null,holdStart=0;
+function holdDown(e){e.preventDefault();e.stopPropagation();ensureAudio();holdStart=performance.now();
+  holdT=setInterval(()=>{const k=Math.min(1,(performance.now()-holdStart)/1000);ring.style.strokeDashoffset=170*(1-k);
+    if(k>=1){holdUp();wipe()}},30)}
+function holdUp(){clearInterval(holdT);holdT=null;ring.style.strokeDashoffset=170}
+function wipe(){const snap=document.createElement('canvas');snap.width=paper.width;snap.height=paper.height;snap.getContext('2d').drawImage(paper,0,0);
+  blank();wiping={img:snap,t:0};chime()}
+let wiping=null;
+const cb=$('clear');cb.addEventListener('touchstart',holdDown,{passive:false});cb.addEventListener('touchend',holdUp);cb.addEventListener('touchcancel',holdUp);
+cb.addEventListener('mousedown',holdDown);cb.addEventListener('mouseup',holdUp);cb.addEventListener('mouseleave',holdUp);
+
+/* ---------- sparkle layer ---------- */
+let last=performance.now();
+function star(x,y,r){fc.beginPath();for(let i=0;i<8;i++){const a=i*Math.PI/4,rad=i%2?r*.35:r;fc.lineTo(x+Math.cos(a)*rad,y+Math.sin(a)*rad)}fc.closePath();fc.fill()}
+function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;fc.clearRect(0,0,W,H);
+  if(wiping){wiping.t+=dt*1.6;const k=wiping.t;fc.save();fc.globalAlpha=Math.max(0,1-k);fc.translate(0,k*k*H*.6);fc.setTransform(1,0,0,1,0,k*k*H*.6*dpr);fc.drawImage(wiping.img,0,0);fc.restore();
+    fc.setTransform(dpr,0,0,dpr,0,0);if(k>=1)wiping=null}
+  for(const p of sparks){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.94;p.vy*=.94;p.life-=dt*1.6;fc.globalAlpha=Math.max(0,p.life);fc.fillStyle=p.star?'#fff':p.c;
+    if(p.star)star(p.x,p.y,p.r*1.6);else{fc.beginPath();fc.arc(p.x,p.y,p.r,0,7);fc.fill()}}
+  fc.globalAlpha=1;for(let i=sparks.length-1;i>=0;i--)if(sparks[i].life<=0)sparks.splice(i,1);
+  requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
