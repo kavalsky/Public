@@ -38,12 +38,29 @@ html,body{margin:0;height:100%;overflow:hidden;background:#5bbf5a;
 .modes button:active{transform:translateY(4px);box-shadow:none}
 .modes button:focus-visible,#mute:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #best{font-size:15px;color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.3);line-height:1.6}
-#card[hidden]{display:none}
+#card[hidden],#entry[hidden],.modes[hidden]{display:none}
+#board{width:min(100%,290px);background:rgba(255,255,255,.92);border-radius:18px;padding:12px 16px;color:#22303f;text-align:left}
+#board:empty{display:none}
+#board h2{margin:0 0 8px;font-weight:400;font-size:15px;color:#c4122f;text-align:center}
+#board ol{list-style:none;margin:0;padding:0;display:grid;gap:5px;font-size:16px}
+#board li{display:grid;grid-template-columns:1.6em minmax(0,1fr) auto;gap:6px}
+#board li i{font-style:normal;color:#8a96a3}
+#board li b{font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#board li span{font-variant-numeric:tabular-nums}
+#board li.me{color:#c4122f}
+#board small{display:block;margin-top:6px;font-size:11px;color:#8a96a3;text-align:center}
+#entry{display:flex;flex-direction:column;align-items:center;gap:10px}
+#entry label{color:#fff;font-size:18px;line-height:1.4;text-shadow:0 2px 0 rgba(0,0,0,.3)}
+#nm{width:220px;font:inherit;font-size:18px;text-align:center;text-transform:uppercase;border:3px solid #fff;border-radius:12px;padding:10px;color:#22303f}
+#nm:focus{outline:3px solid #ffd23f;outline-offset:2px}
+#entry button{border:0;border-radius:14px;background:#ffd23f;color:#22303f;font:inherit;font-size:20px;padding:10px 26px;min-height:48px;box-shadow:0 5px 0 #c99a00;cursor:pointer}
 </style>
 <canvas id="c"></canvas>
 <button id="mute" aria-label="Sound on"></button>
 <div id="card"><h1 id="ct">Lane Dash</h1><p id="cp">Tap left or right (or swipe) to change lanes.<br>Dodge cars, grab coins ● and fuel ⛽.</p>
   <div class="modes"><button id="kids">Kids<small>slow · can't crash</small></button><button id="norm">Normal<small>3 hearts · fuel</small></button></div>
+  <form id="entry" hidden><label for="nm">New top score!<br>Enter your name</label><input id="nm" maxlength="10" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done"><button id="save" type="submit">Save</button></form>
+  <div id="board"></div>
   <div id="best"></div></div>
 
 <script>
@@ -78,8 +95,35 @@ const sfx={lane:()=>tone(500,650,.06,'triangle',.06),coin:()=>{tone(988,988,.07,
 const ICON_ON='<svg viewBox="0 0 24 24" fill="none" stroke="#22303f" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#22303f"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>';
 const ICON_OFF='<svg viewBox="0 0 24 24" fill="none" stroke="#22303f" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#22303f"/><path d="M17 9l5 6M22 9l-5 6"/></svg>';
 function paintMute(){$('mute').innerHTML=muted?ICON_OFF:ICON_ON;$('mute').setAttribute('aria-label',muted?'Sound off':'Sound on')}paintMute();
-for(const id of['mute','kids','norm'])$(id).addEventListener('touchstart',e=>e.stopPropagation(),{passive:true});
+for(const id of['mute','kids','norm','save','nm'])$(id).addEventListener('touchstart',e=>e.stopPropagation(),{passive:true});
 $('mute').addEventListener('click',()=>{muted=!muted;try{localStorage.setItem('ld-muted',muted?'1':'0')}catch(e){}paintMute();ensureAudio();sfx.lane()});
+
+/* ---------- leaderboard (Normal mode): shared via Firestore REST, on-device fallback ---------- */
+const FIREBASE_PROJECT='star-swarm-34b5c',COLL='lane';
+const FS=`https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT}/databases/(default)/documents`;
+let top=[],online=false,lastSaved=null;
+function localTop(){try{return JSON.parse(localStorage.getItem('ld-top')||'[]')}catch(e){return[]}}
+async function loadTop(){try{const r=await fetch(FS+':runQuery',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({structuredQuery:{from:[{collectionId:COLL}],orderBy:[{field:{fieldPath:'score'},direction:'DESCENDING'}],limit:5}})});
+  if(!r.ok)throw 0;const j=await r.json();
+  top=j.filter(x=>x.document).map(x=>({name:x.document.fields.name.stringValue,score:+x.document.fields.score.integerValue,id:x.document.name}));online=true}
+  catch(e){online=false;top=localTop()}renderBoard()}
+async function saveScore(name,sc,cn){
+  if(online){try{const r=await fetch(FS+'/'+COLL,{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({fields:{name:{stringValue:name},score:{integerValue:String(sc)},coins:{integerValue:String(cn)},at:{timestampValue:new Date().toISOString()}}})});
+    if(r.ok){lastSaved=(await r.json()).name;await loadTop();return}}catch(e){}}
+  const t=localTop(),rec={name,score:sc,id:'l'+Date.now()};t.push(rec);t.sort((a,b)=>b.score-a.score);try{localStorage.setItem('ld-top',JSON.stringify(t.slice(0,5)))}catch(e){}
+  lastSaved=rec.id;top=t.slice(0,5);renderBoard()}
+const qualifies=sc=>sc>0&&(top.length<5||sc>top[top.length-1].score);
+function renderBoard(){const b=$('board');b.innerHTML='';const h=document.createElement('h2');h.textContent=(online?'World top 5':'Top 5')+' · Normal';b.appendChild(h);
+  const ol=document.createElement('ol');for(let i=0;i<5;i++){const e=top[i],li=document.createElement('li');if(e&&e.id===lastSaved)li.className='me';
+    const n=document.createElement('i');n.textContent=(i+1)+'.';const nm=document.createElement('b');nm.textContent=e?e.name:'—';const sc=document.createElement('span');sc.textContent=e?e.score:'';
+    li.append(n,nm,sc);ol.appendChild(li)}b.appendChild(ol);
+  if(!online){const sm=document.createElement('small');sm.textContent='Offline: scores on this device';b.appendChild(sm)}}
+$('entry').addEventListener('submit',async e=>{e.preventDefault();const name=($('nm').value||'').toUpperCase().replace(/[^A-Z0-9 .\-!א-ת]/g,'').trim().slice(0,10)||'PLAYER';
+  try{localStorage.setItem('ld-name',name)}catch(err){}$('save').disabled=true;$('save').textContent='Saving…';
+  await saveScore(name,score,coins);$('entry').hidden=true;$('save').disabled=false;$('save').textContent='Save';document.querySelector('.modes').hidden=false;$('nm').blur()});
+loadTop();
 
 /* ---------- state ---------- */
 const CARCOLS=['#3d8bff','#ffd23f','#3fcf6e','#b45cff','#ff9a1f','#3fe0ff','#ffffff','#7a8899'];
@@ -101,7 +145,7 @@ cv.addEventListener('touchstart',e=>{e.preventDefault();ensureAudio();const t=e.
 cv.addEventListener('touchmove',e=>{e.preventDefault();if(!tch||tch.used)return;const t=e.changedTouches[0],dx=t.clientX-tch.x;if(Math.abs(dx)>28){steer(Math.sign(dx));tch.used=true}},{passive:false});
 cv.addEventListener('touchend',e=>{e.preventDefault();if(tch&&!tch.used){const t=e.changedTouches[0];steer(t.clientX<W/2?-1:1)}tch=null},{passive:false});
 cv.addEventListener('mousedown',e=>{ensureAudio();steer(e.clientX<W/2?-1:1)});
-addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='a')steer(-1);if(e.key==='ArrowRight'||e.key==='d')steer(1)});
+addEventListener('keydown',e=>{if(e.target&&e.target.id==='nm')return;if(e.key==='ArrowLeft'||e.key==='a')steer(-1);if(e.key==='ArrowRight'||e.key==='d')steer(1)});
 
 /* ---------- spawning: never block every lane ---------- */
 function spawnRow(){
@@ -137,8 +181,11 @@ function update(dt){
   score=Math.floor(dist)+coins*10;
   if(score>=nextStar){texts.push({x:WW/2,y:WH*.4,txt:'★ '+nextStar+' ★',t:1.5,big:1});sfx.star();nextStar+=kids?500:1000}}
 function end(why){state='over';sfx.over();const key=kids?'k':'n';const nb=score>best[key];if(nb){best[key]=score;try{localStorage.setItem('ld-best',JSON.stringify(best))}catch(e){}}
-  $('ct').textContent=why;$('cp').innerHTML=`Score ${score}<br>${Math.floor(dist)} m · ${coins} coins${nb?'<br>★ New best! ★':''}`;showBest();
-  setTimeout(()=>{$('card').hidden=false},900)}
+  $('ct').textContent=why;$('cp').innerHTML=`Score ${score}<br>${Math.floor(dist)} m · ${coins} coins${nb?'<br>★ New best! ★':''}`;showBest();lastSaved=null;
+  setTimeout(async()=>{let q=false;if(!kids){await loadTop();q=qualifies(score)}
+    $('entry').hidden=!q;document.querySelector('.modes').hidden=q;
+    if(q){let n='';try{n=localStorage.getItem('ld-name')||''}catch(e){}$('nm').value=n;sfx.star()}
+    $('card').hidden=false;if(q)setTimeout(()=>{try{$('nm').focus();$('nm').select()}catch(e){}},50)},900)}
 
 /* ---------- draw ---------- */
 function rr(x,y,w,h,r){cx.beginPath();if(cx.roundRect)cx.roundRect(x,y,w,h,r);else cx.rect(x,y,w,h)}
