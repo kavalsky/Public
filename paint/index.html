@@ -11,7 +11,7 @@
    IDEA: a big sheet of paper and magic rainbow paint that sparkles
    PICTURE: the whole screen is the paper; strokes glow and twinkle
    COLOUR and TYPE: warm white paper, saturated rainbow paint, chunky colour pots; no reading needed
-   LAYOUT: paper edge to edge, colour pots along the bottom, hold-to-clear (grown-ups) top-left, sound top-right */
+   LAYOUT: paper edge to edge, colour pots along the bottom, new-picture button top-left, sound top-right */
 :root{color-scheme:light}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;background:#fffaf0;
@@ -36,9 +36,8 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 </style>
 <canvas id="paper"></canvas>
 <canvas id="fx"></canvas>
-<button class="btn" id="clear" aria-label="Hold to start a new picture">
+<button class="btn" id="clear" aria-label="New picture">
   <svg viewBox="0 0 24 24" fill="none" stroke="#555" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" fill="#fff"/><path d="M14 3v5h5"/><path d="M12 11v6M9 14h6"/></svg>
-  <svg id="ring" viewBox="0 0 60 60"><circle cx="30" cy="30" r="27" fill="none" stroke="#ff4f9a" stroke-width="5" stroke-dasharray="170" stroke-dashoffset="170" stroke-linecap="round" transform="rotate(-90 30 30)"/></svg>
 </button>
 <button class="btn" id="mute" aria-label="Sound on"></button>
 <div id="pots"></div>
@@ -99,17 +98,11 @@ let mdown=false;paper.addEventListener('mousedown',e=>{mdown=true;begin('m',e.cl
 addEventListener('mousemove',e=>{if(mdown)moveTo('m',e.clientX,e.clientY)});addEventListener('mouseup',()=>{mdown=false;end('m')});
 document.addEventListener('gesturestart',e=>e.preventDefault());
 
-/* ---------- new picture: grown-ups hold the button for 1 second ---------- */
-const ring=document.querySelector('#ring circle');let holdT=null,holdStart=0;
-function holdDown(e){e.preventDefault();e.stopPropagation();ensureAudio();holdStart=performance.now();
-  holdT=setInterval(()=>{const k=Math.min(1,(performance.now()-holdStart)/1000);ring.style.strokeDashoffset=170*(1-k);
-    if(k>=1){holdUp();wipe()}},30)}
-function holdUp(){clearInterval(holdT);holdT=null;ring.style.strokeDashoffset=170}
+/* ---------- new picture: one press clears ---------- */
 function wipe(){const snap=document.createElement('canvas');snap.width=paper.width;snap.height=paper.height;snap.getContext('2d').drawImage(paper,0,0);
   blank();wiping={img:snap,t:0};chime()}
 let wiping=null;
-const cb=$('clear');cb.addEventListener('touchstart',holdDown,{passive:false});cb.addEventListener('touchend',holdUp);cb.addEventListener('touchcancel',holdUp);
-cb.addEventListener('mousedown',holdDown);cb.addEventListener('mouseup',holdUp);cb.addEventListener('mouseleave',holdUp);
+const cb=$('clear');const press=e=>{e.preventDefault();e.stopPropagation();ensureAudio();wipe()};cb.addEventListener('touchstart',press,{passive:false});cb.addEventListener('mousedown',press);
 
 /* ---------- sparkle layer ---------- */
 let last=performance.now();
