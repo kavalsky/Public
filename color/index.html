@@ -66,8 +66,7 @@ button:focus-visible{outline:3px solid #3b2a5a;outline-offset:3px}
     <button class="btn" id="back" aria-label="Back to pictures"><svg viewBox="0 0 24 24" fill="none" stroke="#3b2a5a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5" fill="#ffd23f"/><rect x="14" y="3" width="7" height="7" rx="1.5" fill="#ff7fbf"/><rect x="3" y="14" width="7" height="7" rx="1.5" fill="#3fcf6e"/><rect x="14" y="14" width="7" height="7" rx="1.5" fill="#3d8bff"/></svg></button>
     <button class="btn" id="undo" aria-label="Undo"><svg viewBox="0 0 24 24" fill="none" stroke="#3b2a5a" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></button>
     <span class="sp"></span>
-    <button class="btn" id="clear" aria-label="Hold to clear the picture"><svg viewBox="0 0 24 24" fill="none" stroke="#3b2a5a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" fill="#fff"/><path d="M14 3v5h5"/><path d="M12 11v6M9 14h6"/></svg>
-      <svg id="ring" viewBox="0 0 60 60"><circle cx="30" cy="30" r="27" fill="none" stroke="#ff4f9a" stroke-width="5" stroke-dasharray="170" stroke-dashoffset="170" stroke-linecap="round" transform="rotate(-90 30 30)"/></svg></button>
+    <button class="btn" id="clear" aria-label="Clear the picture"><svg viewBox="0 0 24 24" fill="none" stroke="#3b2a5a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" fill="#fff"/><path d="M14 3v5h5"/><path d="M12 11v6M9 14h6"/></svg></button>
     <button class="btn" id="mute" aria-label="Sound on"></button>
   </div>
   <div id="stage"><div id="page"></div></div>
@@ -278,13 +277,11 @@ $('back').addEventListener('click',()=>{ensureAudio();showGallery()});
 // colour pots
 for(const c of COLORS){const b=document.createElement('button');b.style.background=c[1];b.setAttribute('aria-label',c[0]);if(c===colour)b.className='on';
   b.addEventListener('click',()=>{ensureAudio();colour=c;for(const x of $('pots').children)x.classList.toggle('on',x===b);say(c[0])});$('pots').appendChild(b)}
-// clear: grown-ups hold 1 s
-const ring=document.querySelector('#ring circle');let holdT=null,hs=0;
-function hDown(e){e.preventDefault();ensureAudio();hs=performance.now();holdT=setInterval(()=>{const k=Math.min(1,(performance.now()-hs)/1000);ring.style.strokeDashoffset=170*(1-k);
-  if(k>=1&&mine){hUp();const cl=colourLayer.getContext('2d');cl.fillStyle='#fff';cl.fillRect(0,0,mine.w,mine.h);undoStack=[];$('undo').disabled=true;compose();saveMine();tone(330,.2,.08);return}
-  if(k>=1){hUp();hist=[];fills={};store(cur,fills);celebrated=false;render();$('undo').disabled=true;tone(330,.2,.08)}},30)}
-function hUp(){clearInterval(holdT);ring.style.strokeDashoffset=170}
-const cl=$('clear');cl.addEventListener('touchstart',hDown,{passive:false});cl.addEventListener('touchend',hUp);cl.addEventListener('mousedown',hDown);cl.addEventListener('mouseup',hUp);cl.addEventListener('mouseleave',hUp);
+// clear: one press
+function clearPage(e){if(e)e.preventDefault();ensureAudio();
+  if(mine){const cl=colourLayer.getContext('2d');cl.fillStyle='#fff';cl.fillRect(0,0,mine.w,mine.h);undoStack=[];$('undo').disabled=true;compose();saveMine();tone(330,.2,.08);return}
+  hist=[];fills={};store(cur,fills);celebrated=false;render();$('undo').disabled=true;tone(330,.2,.08)}
+const cl=$('clear');cl.addEventListener('touchstart',clearPage,{passive:false});cl.addEventListener('mousedown',clearPage);
 
 /* ---------- ripples & confetti ---------- */
 const fx=$('fx'),fc=fx.getContext('2d');let parts=[],rips=[],dpr=1;
