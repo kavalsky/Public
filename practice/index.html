@@ -89,9 +89,6 @@ nav .sel{color:var(--on);border-color:var(--on)}
 .wc.good span{background:var(--good)}.wc.ok span{background:var(--ok)}.wc.bad span{background:var(--bad)}
 .wc.now{background:var(--soft)}.wc.now:not(.on) span{background:var(--card)}
 .wc.lock span{background:none;border:1px dashed var(--line);color:var(--mute)}
-.seg{display:flex;background:var(--line);border-radius:12px;padding:3px;margin-bottom:12px}
-.seg button{flex:1;height:40px;border-radius:9px;font-size:14px;font-weight:600;color:var(--mute)}
-.seg .sel{background:var(--card);color:var(--ink)}
 .chart{width:100%;display:block}.chart text{fill:var(--mute);font-size:12px}
 .msg{padding:20px 14px;text-align:center}.msg p{margin:0 0 14px;color:var(--mute)}
 .big{background:var(--on);color:var(--onink);font-weight:600;min-height:48px;padding:0 20px;border-radius:14px}
@@ -145,7 +142,7 @@ function call(body){ // one request at a time, so an old read can never land aft
 
 /* ---- data ---- */
 let months=store.get('months',{}), queue=store.get('queue',[]), closed=store.get('closed',{});
-let view='day', date=today(), month=monOf(date), order='sheet', status='', isErr=false, loading=0, creating=false;
+let view='day', date=today(), month=monOf(date), status='', isErr=false, loading=0, creating=false;
 const rk=r=>r.sec+'|'+r.who+'|'+r.what;
 const isFood=r=>/^food/i.test(r.what), isGen=r=>/^general$/i.test(r.sec);
 function cell(r,d,m=months[monOf(d)]){
@@ -305,17 +302,14 @@ function drawMonth(main,M){
  const days=M.days.filter(d=>monOf(d)===M.month),T=today(),ref=M.month===monOf(T)?T:days.at(-1);
  const W=M.rows.find(r=>/weight/i.test(r.what)),pts=W?days.map((d,i)=>[i,+cell(W,d).v]).filter(p=>p[1]>0):[];
  if(pts.length>1)main.append(chart(pts,days.length));
- const seg=el('div','seg');[['sheet','Sheet order'],['gap','Longest not played']].forEach(([k,t])=>{const b=el('button',order===k?'sel':'',t);
-  b.setAttribute('aria-pressed',order===k);b.onclick=()=>{order=k;render()};seg.append(b)});
  const line=r=>{const cs=days.map(d=>cell(r,d)),n=cs.filter(c=>c.v!=='').length,l=last(r,add(ref,1)),st=el('div','strip');
   cs.forEach((c,i)=>st.append(el('i',(c.v!==''?(isFood(r)?hue(c.c)||'on':'on'):'')+(days[i]>T?' fut':''))));
   const gap=l?l.n-1:null;
-  return{gap:gap??999,n:el('div','mr',el('div','r',el('div','',r.what,r.who?el('em','',' '+r.who):null),el('span','',`${n} day${n===1?'':'s'}`+(isGen(r)?'':gap===null?' · none lately':gap===0?(ref===T?' · today':' · last day'):` · ${gap}d gap`))),st)}};
+  return el('div','mr',el('div','r',el('div','',r.what,r.who?el('em','',' '+r.who):null),el('span','',`${n} day${n===1?'':'s'}`+(isGen(r)?'':gap===null?' · none lately':gap===0?(ref===T?' · today':' · last day'):` · ${gap}d gap`))),st)};
  const ss=sections(M.rows),gen=ss.filter(s=>isGen(s.rows[0])),mus=ss.filter(s=>!isGen(s.rows[0]));
- const card=(t,ls)=>el('section','',el('div','sh',el('button','',t)),...ls.map(x=>x.n));
- gen.forEach(s=>main.append(card(s.name,s.rows.map(line))));main.append(seg);
- if(order==='sheet')mus.forEach(s=>main.append(card(s.name,s.rows.map(line))));
- else main.append(card('All pieces',mus.flatMap(s=>s.rows).map(line).sort((a,b)=>b.gap-a.gap)));
+ const card=(t,ls)=>el('section','',el('div','sh',el('button','',t)),...ls);
+ gen.forEach(s=>main.append(card(s.name,s.rows.map(line))));
+ mus.forEach(s=>main.append(card(s.name,s.rows.map(line))));
  main.querySelectorAll('.sh>button').forEach(b=>{const h=el('h2','',b.textContent);h.style.cssText='font-size:17px;margin:0';b.replaceWith(h)})}
 function chart(p,n){const NS='http://www.w3.org/2000/svg',s=document.createElementNS(NS,'svg'),mk=(t,a,x)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(x)e.textContent=x;s.append(e)};
  s.setAttribute('viewBox','0 0 340 120');s.setAttribute('class','chart');s.setAttribute('role','img');s.setAttribute('aria-label',`Weight from ${p[0][1]} to ${p.at(-1)[1]}`);
