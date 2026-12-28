@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://script.google.com https://script.googleusercontent.com">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Practice">
@@ -327,13 +327,23 @@ $('nav').onclick=e=>{const v=e.target.dataset.v;if(!v)return;if(v==='month'&&vie
 function start(){connect();render();if(cfg){const m=monOf(date);flush();load(m,addMon(m,-1))}}
 addEventListener('hashchange',()=>{const c=readLink(location.hash);if(c&&(c.u!==cfg?.u||c.k!==cfg?.k))start()});
 addEventListener('online',flush);
+// Phones keep an old copy of the page, so compare it with the published one and reload if it differs.
+let checked=0;
+async function fresh(){
+ if(Date.now()-checked<20000)return;checked=Date.now();
+ try{const r=await fetch(location.pathname,{cache:'reload'});if(!r.ok)return;
+  const t=(await r.text()).replace(/\r/g,''),same=q=>t.includes(document.querySelector(q).textContent);
+  if(!t.includes('<title>Practice</title>')||same('script')&&same('style'))return;
+  if(Date.now()-store.get('reloaded',0)<60000||document.activeElement?.tagName==='INPUT')return;
+  store.set('reloaded',Date.now());location.reload();
+ }catch{}}
 let left=Date.now(),leftDay=today();
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden){left=Date.now();leftDay=today();clearTimeout(put.t);flush();return}
- if(!cfg)return;
+ fresh();if(!cfg)return;
  if(today()!==leftDay&&date===leftDay){date=today();month=monOf(date);render()}
  flush();if(Date.now()-left>60000){const m=monOf(date);load(m,addMon(m,-1))}});
-start();
+start();fresh();
 </script>
 </body>
 </html>
