@@ -8,7 +8,7 @@ var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July',
               'August', 'September', 'October', 'November', 'December'];
 var LETTERS = 'SMTWTFS';
 var DAY = 86400000;
-var FIRST_COL = 3;   // column C holds the first day
+var FIRST_COL = 3;   // new months start in column C
 var FIRST_ROW = 3;   // rows 1-2 hold weekday letters and day numbers
 var FOOD = /^food/i;
 
@@ -73,7 +73,7 @@ function doPost(e) {
       out = { error: 'Wrong key. Open "Show phone link" in the spreadsheet again.', auth: false };
     } else {
       if (q.action !== 'load') { lock = LockService.getScriptLock(); lock.waitLock(20000); }
-      if (q.action === 'load') out = { months: q.months.slice(0, 4).map(load_) };
+      if (q.action === 'load') out = { months: q.months.slice(0, 4).map(safeLoad_) };
       else if (q.action === 'set') out = { results: q.items.slice(0, 300).map(trySet_) };
       else if (q.action === 'newMonth') out = { months: [newMonth_(q.month)] };
       else out = { error: 'Unknown action' };
@@ -100,36 +100,60 @@ function shift_(s, n) {
   return iso_(Date.UTC(p.y, p.m + n, 1)).slice(0, 7);
 }
 
-/** The tab for a month, or null. Weekday letters are checked, so last year's "January" is never mistaken for this one. */
+/**
+ * The tab for a month, or null. Tabs differ: the days may start in column B, C or E, start mid-month,
+ * or have weekly totals between them. So every column is dated from its own heading, and the weekday
+ * letters must mostly agree, so last year's "January" is never mistaken for this one.
+ * days[i] is the date of column (col + i), or '' when that column is not a day.
+ */
 function findTab_(month) {
   var p = parseMonth_(month), ss = SpreadsheetApp.getActiveSpreadsheet();
   var names = [MONTHS[p.m] + ' ' + p.y, MONTHS[p.m]];
   for (var i = 0; i < names.length; i++) {
     var sh = ss.getSheetByName(names[i]);
-    if (!sh || sh.getLastColumn() < FIRST_COL) continue;
-    var head = sh.getRange(1, FIRST_COL, 2, sh.getLastColumn() - FIRST_COL + 1).getDisplayValues();
-    var at = -1;
-    for (var c = 0; c < head[1].length && at < 0; c++) if (Number(head[1][c]) === 1) at = c;
-    if (at < 0) continue;
-    var start = Date.UTC(p.y, p.m, 1) - at * DAY, days = [], ok = true;
-    for (c = 0; c < head[1].length && head[1][c] !== ''; c++) {
-      var d = new Date(start + c * DAY);
-      if (Number(head[1][c]) !== d.getUTCDate() ||
-          (head[0][c] && head[0][c].charAt(0).toUpperCase() !== LETTERS.charAt(d.getUTCDay()))) { ok = false; break; }
-      days.push(iso_(+d));
-    }
-    if (ok) return { sheet: sh, days: days, rows: rows_(sh) };
+    if (!sh || sh.getLastColumn() < 2) continue;
+    var head = sh.getRange(1, 1, 2, sh.getLastColumn()).getDisplayValues();
+    var first = -1;
+    for (var c = 1; c < head[1].length && first < 0; c++) if (isDay_(head[1][c])) first = c;
+    if (first < 0) continue;
+    var a = date_(head, first, p.y, p.m), b = date_(head, first, p.y, p.m - 1);
+    var best = b.match > a.match ? b : a;
+    if (best.match < 0.3) continue;   // a wrong year agrees on 1 letter in 7; a few misnumbered days are fine
+    return { sheet: sh, col: first + 1, days: best.days, rows: rows_(sh, first) };
   }
   return null;
 }
 
-/** Text in A with an empty B is a section heading; a blank A repeats the composer above. */
-function rows_(sh) {
-  var n = sh.getLastRow() - FIRST_ROW + 1, rows = [], sec = '', who = '';
+function isDay_(s) { return /^\d{1,2}$/.test(s) && +s >= 1 && +s <= 31; }
+
+/** Dates the headings, taking the first one to be in the given month; the month advances when the number drops. */
+function date_(head, first, y, m) {
+  var days = [], prev = 0, hits = 0, n = 0;
+  for (var c = first; c < head[1].length; c++) {
+    if (!isDay_(head[1][c])) { days.push(''); continue; }
+    var d = Number(head[1][c]);
+    if (d < prev) m++;
+    prev = d; n++;
+    var t = new Date(Date.UTC(y, m, d));
+    days.push(iso_(+t));
+    if (String(head[0][c]).charAt(0).toUpperCase() === LETTERS.charAt(t.getUTCDay())) hits++;
+  }
+  return { days: days, match: hits / n };
+}
+
+/**
+ * With composer and piece columns, a row with only column A filled is a section heading, and a blank
+ * composer repeats the one above. With a single name column, headings are the bold rows.
+ */
+function rows_(sh, labels) {
+  var n = sh.getLastRow() - FIRST_ROW + 1, rows = [], sec = 'Pieces', who = '';
   if (n < 1) return rows;
-  sh.getRange(FIRST_ROW, 1, n, 2).getDisplayValues().forEach(function (v, i) {
-    var a = v[0].trim(), b = v[1].trim();
-    if (a && !b) { sec = a; who = ''; return; }
+  var range = sh.getRange(FIRST_ROW, 1, n, Math.min(labels, 2));
+  var bold = labels === 1 ? range.getFontWeights() : null;
+  range.getDisplayValues().forEach(function (v, i) {
+    var a = v[0].trim(), b = bold ? '' : v[1].trim();
+    if (bold ? a && bold[i][0] === 'bold' : a && !b) { sec = a; who = ''; return; }
+    if (bold) { b = a; a = ''; }
     if (!b) return;
     if (a) who = a;
     rows.push({ r: FIRST_ROW + i, sec: sec, who: who, what: b });
@@ -137,18 +161,25 @@ function rows_(sh) {
   return rows;
 }
 
+function safeLoad_(month) {
+  try { return load_(month); }
+  catch (err) { return { month: month, exists: false, error: String(err && err.message || err) }; }
+}
+
 function load_(month) {
   var t = findTab_(month);
   if (!t) return { month: month, exists: false };
   if (!t.rows.length) return { month: month, exists: true, days: t.days, rows: [] };
   var last = t.rows[t.rows.length - 1].r;
-  var vals = t.sheet.getRange(FIRST_ROW, FIRST_COL, last - FIRST_ROW + 1, t.days.length).getValues();
+  var vals = t.sheet.getRange(FIRST_ROW, t.col, last - FIRST_ROW + 1, t.days.length).getValues();
   t.rows.forEach(function (row) {
     row.vals = vals[row.r - FIRST_ROW].map(function (v) {
-      return typeof v === 'number' ? Math.round(v * 100) / 100 : String(v).trim();
+      if (typeof v === 'number') return Math.round(v * 100) / 100;
+      v = String(v).trim();
+      return v === '.' ? '' : v;   // a dot marks a day that was not played
     });
     if (FOOD.test(row.what))
-      row.colors = t.sheet.getRange(row.r, FIRST_COL, 1, t.days.length).getFontColors()[0];
+      row.colors = t.sheet.getRange(row.r, t.col, 1, t.days.length).getFontColors()[0];
   });
   return { month: month, exists: true, days: t.days, rows: t.rows };
 }
@@ -183,7 +214,7 @@ function set_(it) {
       if (n === 0) throw new Error(it.what + ' was not found in the ' + month + ' tab');
       return;
     }
-    var cell = t.sheet.getRange(row.r, FIRST_COL + col);
+    var cell = t.sheet.getRange(row.r, t.col + col);
     if (v === '') cell.clearContent();
     else cell.setValue(v === 'x' ? 'x' : Number(v));
     if (it.c && v) cell.setFontColor(it.c);
@@ -195,6 +226,8 @@ function newMonth_(month) {
   if (findTab_(month)) return load_(month);
   var src = findTab_(shift_(month, -1));
   if (!src) throw new Error('There is no tab for the previous month to copy');
+  if (src.col !== FIRST_COL || src.days.indexOf('') >= 0 || new Date(src.days[0]).getUTCDay() !== 0)
+    throw new Error('The previous month has a different layout, so create this tab in the spreadsheet');
   var p = parseMonth_(month), ss = SpreadsheetApp.getActiveSpreadsheet();
   var first = Date.UTC(p.y, p.m, 1), end = Date.UTC(p.y, p.m + 1, 0);
   var start = first - new Date(first).getUTCDay() * DAY;

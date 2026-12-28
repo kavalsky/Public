@@ -204,8 +204,8 @@ function render(){
  const M=months[m];
  if(!M)return main.append(el('section','msg',el('p','',loading?'Reading your spreadsheet…':'This month has not been loaded yet.')));
  if(!M.exists){const s=el('section','msg'),prev=months[addMon(m,-1)];
-  s.append(el('p','',`The spreadsheet has no ${monName(m)} ${m.slice(0,4)} tab.`));
-  if(prev?.exists){const b=el('button','big',creating?'Creating…':`Create it from ${monName(addMon(m,-1))}`);b.disabled=creating;b.onclick=()=>create(m);s.append(b)}
+  s.append(el('p','',M.error?`The ${monName(m)} tab could not be read: ${M.error}`:`The spreadsheet has no ${monName(m)} ${m.slice(0,4)} tab.`));
+  if(prev?.exists&&!M.error&&m>=monOf(today())){const b=el('button','big',creating?'Creating…':`Create it from ${monName(addMon(m,-1))}`);b.disabled=creating;b.onclick=()=>create(m);s.append(b)}
   return main.append(s)}
  view==='day'?drawDay(main,M):drawMonth(main,M)}
 function setup(main){$('title').textContent='Practice';
