@@ -75,6 +75,20 @@ nav .sel{color:var(--on);border-color:var(--on)}
 .strip i{flex:1;height:14px;border-radius:3px;background:var(--line)}
 .strip i.on{background:var(--on)}.strip i.fut{opacity:.4}
 .strip i.good{background:var(--good)}.strip i.ok{background:var(--ok)}.strip i.bad{background:var(--bad)}
+.wk header{padding-left:8px;padding-right:8px}
+.wk .week{grid-template-columns:minmax(0,1fr) repeat(7,33px);gap:0;padding:0 6px}
+.wk .week button{margin:0 1px;padding-left:0;padding-right:0}.wk .week i{width:18px}
+.wk main{padding:8px}.wk section{padding:2px 6px 8px}
+.wr{display:grid;grid-template-columns:minmax(0,1fr) repeat(7,33px);align-items:stretch;border-top:1px solid var(--line);min-height:44px}
+.wn{align-self:center;padding:4px 6px 4px 0;font-size:14px;font-weight:600;line-height:1.2;overflow-wrap:anywhere}
+.wn small{display:block;font-weight:400;font-size:12px;color:var(--mute)}
+.wc{display:flex;align-items:center;justify-content:center;padding:0}
+.wc span{width:27px;height:30px;border-radius:8px;background:var(--tile);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
+.wc.on span{background:var(--on);color:var(--onink)}
+.wc.val span{background:var(--soft);color:var(--ink);width:31px;font-size:11.5px;letter-spacing:-.03em}
+.wc.good span{background:var(--good)}.wc.ok span{background:var(--ok)}.wc.bad span{background:var(--bad)}
+.wc.now{background:var(--soft)}.wc.now:not(.on) span{background:var(--card)}
+.wc.lock span{background:none;border:1px dashed var(--line);color:var(--mute)}
 .seg{display:flex;background:var(--line);border-radius:12px;padding:3px;margin-bottom:12px}
 .seg button{flex:1;height:40px;border-radius:9px;font-size:14px;font-weight:600;color:var(--mute)}
 .seg .sel{background:var(--card);color:var(--ink)}
@@ -93,7 +107,7 @@ nav .sel{color:var(--on);border-color:var(--on)}
  <div class="sub" id="sub"></div><div class="week" id="week"></div></header>
  <main id="main"></main>
 </div>
-<nav id="nav"><button data-v="day">Day</button><button data-v="month">Month</button></nav>
+<nav id="nav"><button data-v="day">Day</button><button data-v="week">Week</button><button data-v="month">Month</button></nav>
 <div id="toast" role="status" hidden></div>
 <script>
 'use strict';
@@ -168,7 +182,12 @@ async function load(...want){
  }catch(e){loading--;say(e.server?e.message:'Offline: showing the last copy',true);soft()}}
 const asked={}; // when each month was last read, so tabs added or edited on the Mac show up
 const need=m=>[m,addMon(m,-1)].filter(x=>Date.now()-(asked[x]||0)>(months[x]?.exists?60000:5000));
-function ensure(m){const n=need(m);if(n.length)load(...n)}
+// a week that spans two months uses the tab that holds most of it
+const shown=()=>view==='month'?month:monOf(view==='week'?add(sun(date),3):date);
+const sun=d=>add(d,-new Date(ms(d)).getUTCDay());
+function ensure(m){const n=need(m);
+ if(view==='week'){for(const x of [monOf(sun(date)),monOf(add(sun(date),6))])if(x!==m&&!n.includes(x)&&need(x).includes(x))n.push(x)}
+ if(n.length)load(...n)}
 async function create(m){creating=true;render();
  try{(await call({action:'newMonth',month:m})).months.forEach(x=>months[x.month]=x);store.set('months',months);say(monName(m)+' tab created')}
  catch(e){say(e.server?e.message:'Could not reach the spreadsheet',true)}
@@ -180,27 +199,27 @@ const ago=l=>!l?'':l.n===1?'yesterday':l.n+' days ago';
 /* ---- drawing ---- */
 function say(t,err=false){status=t;isErr=err;drawSub()}
 function drawSub(){const s=$('sub');s.replaceChildren();if(!cfg)return;
- const away=view==='day'?date!==today():month!==monOf(today());
+ const away=view==='day'?date!==today():view==='week'?sun(date)!==sun(today()):month!==monOf(today());
  if(away){const b=el('button','','Go to today');b.onclick=()=>{date=today();month=monOf(date);go()};s.append(b)}
  s.append(el('span',isErr?'err':'',status));
  if(isErr){const b=el('button','','Retry');b.onclick=()=>queue.length?flush():load(monOf(date),addMon(monOf(date),-1));s.append(b)}}
-function go(){ensure(view==='day'?monOf(date):month);render();scrollTo(0,0)}
+function go(){if(!$('toast').querySelector('button'))$('toast').hidden=true;ensure(shown());render();scrollTo(0,0)}
 function toast(t,undo){const b=$('toast');b.replaceChildren(el('span','',t));
- const u=el('button','','Undo');u.onclick=()=>{undo();b.hidden=true;render()};b.append(u);b.hidden=false;
+ if(undo){const u=el('button','','Undo');u.onclick=()=>{undo();b.hidden=true;render()};b.append(u)}b.hidden=false;
  clearTimeout(toast.t);toast.t=setTimeout(()=>b.hidden=true,6000)}
 let late=false;
 function soft(){ // never redraw under a field that is being typed in
  if(document.activeElement?.tagName==='INPUT')late=true;else render()}
 addEventListener('focusout',()=>setTimeout(()=>{if(late){late=false;soft()}},300));
 function render(){
- const main=$('main');$('nav').hidden=!cfg;$('prev').hidden=$('next').hidden=!cfg;$('week').hidden=!cfg||view!=='day';
+ const main=$('main');$('nav').hidden=!cfg;$('prev').hidden=$('next').hidden=!cfg;$('week').hidden=!cfg||view==='month';$('app').classList.toggle('wk',!!cfg&&view==='week');
  if(!cfg)return setup(main);
  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('sel',b.dataset.v===view));
  $('prev').setAttribute('aria-label','Previous '+view);$('next').setAttribute('aria-label','Next '+view);
  drawSub();
- const m=view==='day'?monOf(date):month,t=new Date(ms(date));
- $('title').textContent=view==='day'?`${DN[t.getUTCDay()]} ${t.getUTCDate()} ${monName(date).slice(0,3)}`:`${monName(m)} ${m.slice(0,4)}`;
- if(view==='day')drawWeek();
+ const m=shown(),t=new Date(ms(date));
+ $('title').textContent=view==='day'?`${DN[t.getUTCDay()]} ${t.getUTCDate()} ${monName(date).slice(0,3)}`:view==='week'?range(sun(date)):`${monName(m)} ${m.slice(0,4)}`;
+ if(view!=='month')drawWeek();
  main.replaceChildren();
  const M=months[m];
  if(!M)return main.append(el('section','msg',el('p','',loading?'Reading your spreadsheet…':'This month has not been loaded yet.')));
@@ -208,18 +227,42 @@ function render(){
   s.append(el('p','',M.error?`The ${monName(m)} tab could not be read: ${M.error}`:`The spreadsheet has no ${monName(m)} ${m.slice(0,4)} tab.`));
   if(prev?.exists&&!M.error&&m>=monOf(today())){const b=el('button','big',creating?'Creating…':`Create it from ${monName(addMon(m,-1))}`);b.disabled=creating;b.onclick=()=>create(m);s.append(b)}
   return main.append(s)}
- view==='day'?drawDay(main,M):drawMonth(main,M)}
+ ({day:drawDay,week:drawGrid,month:drawMonth})[view](main,M)}
+const sh=d=>`${+d.slice(8)} ${monName(d).slice(0,3)}`,range=s=>{const e=add(s,6);return monOf(s)===monOf(e)?`${+s.slice(8)} – ${sh(e)}`:`${sh(s)} – ${sh(e)}`};
 function setup(main){$('title').textContent='Practice';
  const i=el('input');i.placeholder='Paste your phone link';i.setAttribute('aria-label','Phone link');
  const b=el('button','big','Connect'),e=el('p','','In the spreadsheet on your Mac, choose Phone app > Show phone link, then scan the code or paste the link here.');
  b.onclick=()=>{const c=readLink(i.value);if(!c){e.textContent='That link is not complete. Copy all of it, including the part after #.';return}location.hash='u='+c.u+'&k='+c.k};
  main.replaceChildren(el('section','msg',e,i,b))}
-function drawWeek(){const w=$('week');w.replaceChildren();const s=add(date,-new Date(ms(date)).getUTCDay());
+function drawWeek(){const w=$('week'),wk=view==='week';w.replaceChildren();if(wk)w.append(el('span'));const s=sun(date);
  const cnt=[...Array(7)].map((_,i)=>{const d=add(s,i);return(months[monOf(d)]?.rows||[]).filter(r=>!isGen(r)&&cell(r,d).v!=='').length});
  cnt.forEach((n,i)=>{const d=add(s,i),bar=el('span');bar.style.width=Math.min(100,n*10)+'%';
-  const b=el('button',(d===date?'sel ':'')+(d===today()?'today':''),DN[i][0],el('b','',String(+d.slice(8))),el('i','',bar));
-  b.setAttribute('aria-label',`${DN[i]} ${+d.slice(8)} ${monName(d)}, ${n} pieces`);if(d===date)b.setAttribute('aria-current','date');
-  b.onclick=()=>{date=d;go()};w.append(b)})}
+  const b=el('button',((wk?d===today():d===date)?'sel ':'')+(d===today()?'today':''),DN[i][0],el('b','',String(+d.slice(8))),el('i','',bar));
+  b.setAttribute('aria-label',`${DN[i]} ${+d.slice(8)} ${monName(d)}, ${n} pieces`);if(d===(wk?today():date))b.setAttribute('aria-current','date');
+  b.onclick=()=>openDay(d);w.append(b)})}
+function openDay(d){date=d;month=monOf(d);view='day';go()}
+function toggle(r,d){const c=cell(r,d);put(r,d,c.v===''?'x':'');render();
+ if(c.v!==''&&!/^x$/i.test(c.v))toast(`Cleared ${c.v} from ${r.what}`,()=>put(r,d,c.v,c.c))}
+function drawGrid(main,M){
+ const s=sun(date),days=[...Array(7)].map((_,i)=>add(s,i)),T=today();
+ const own=(r,d)=>{const m=months[monOf(d)];return!!m?.exists&&m.days.includes(d)&&m.rows.some(x=>rk(x)===rk(r))};
+ for(const g of sections(M.rows)){
+  const shut=!!closed[g.id],h=el('button','',(shut?'▸ ':'▾ ')+g.name);h.setAttribute('aria-expanded',!shut);
+  h.onclick=()=>{closed[g.id]=!shut;store.set('closed',closed);render()};
+  const box=el('section','',el('div','sh',h));
+  if(!shut)for(const r of g.rows){
+   const gen=isGen(r),line=el('div','wr',el('div','wn',r.what.replace(/\//g,'/\u200b'),r.who?el('small','',r.who):null));
+   for(const d of days){
+    const ok=own(r,d),i=M.days.indexOf(d),c=ok?cell(r,d):{v:i<0?'':r.vals[i],c:r.colors?.[i]},on=c.v!=='',food=isFood(r);
+    const num=on&&!/^x$/i.test(c.v);
+    const b=el('button','wc'+(on?num?' on val':' on':'')+(food&&on?' '+hue(c.c):'')+(d===T?' now':'')+(ok?'':' lock'),el('span','',on?num?String(c.v):'✓':''));
+    b.setAttribute('aria-label',`${r.what}, ${DN[new Date(ms(d)).getUTCDay()]} ${sh(d)}, ${on?(num?c.v:'done'):'empty'}`);
+    b.onclick=!ok?()=>toast(months[monOf(d)]?.exists?`${r.what} is not in the ${monName(d)} tab`:`${monName(d)} has no tab yet. You can create it in the Month view.`)
+     :gen?()=>openDay(d):()=>toggle(r,d);
+    if(ok&&!gen)b.setAttribute('aria-pressed',on);
+    line.append(b)}
+   box.append(line)}
+  main.append(box)}}
 function sections(rows){const out=[];rows.forEach(r=>{let s=out.at(-1);if(!s||s.name!==r.sec)out.push(s={name:r.sec,rows:[]});s.rows.push(r)});
  const seen={};out.forEach(s=>{seen[s.name]=(seen[s.name]||0)+1;s.id=s.name+seen[s.name]});return out}
 function drawDay(main,M){
@@ -236,7 +279,7 @@ function drawDay(main,M){
      toast(`Marked ${add.length} in ${s.name}`,()=>add.forEach(r=>put(r,d,'')))};head.append(a)}
    const g=el('div','grid');s.rows.forEach(r=>{const c=cell(r,date),on=c.v!=='';
     const b=el('button','tile'+(on?' on':''),el('b','',r.what),el('span','',el('span','',r.who),el('span','',on?'✓':(l=>l?(l.n===1?'yesterday':l.n+'d ago'):'')(last(r,date)))));
-    b.setAttribute('aria-pressed',on);b.onclick=()=>{put(r,date,on?'':'x');render()};g.append(b)});box.append(g)}
+    b.setAttribute('aria-pressed',on);b.onclick=()=>toggle(r,date);g.append(b)});box.append(g)}
   main.append(box)}}
 function foodRow(r){const c=cell(r,date),cur=c.v===''?null:hue(c.c),w=el('div','r food',el('div','lab',r.what));
  for(const k in FOOD){const b=el('button','sq '+k+(cur===k?' on':''),FOOD[k][0]);b.setAttribute('aria-pressed',cur===k);
@@ -284,9 +327,9 @@ function chart(p,n){const NS='http://www.w3.org/2000/svg',s=document.createEleme
  const h=el('h2','','Weight');h.style.cssText='font-size:17px;margin:12px 0 0';return el('section','',h,s)}
 
 /* ---- events ---- */
-const move=n=>{if(view==='day'){date=add(date,n);month=monOf(date)}else month=addMon(month,n);go()};
+const move=n=>{if(view==='day'){date=add(date,n);month=monOf(date)}else if(view==='week'){date=add(date,7*n);month=monOf(date)}else month=addMon(month,n);go()};
 $('prev').onclick=()=>move(-1);$('next').onclick=()=>move(1);
-$('nav').onclick=e=>{const v=e.target.dataset.v;if(!v)return;if(v==='month'&&view==='day')month=monOf(date);view=v;go()};
+$('nav').onclick=e=>{const v=e.target.dataset.v;if(!v)return;if(v==='month'&&view!=='month')month=monOf(date);view=v;go()};
 function start(){connect();render();if(cfg){const m=monOf(date);flush();load(m,addMon(m,-1))}}
 addEventListener('hashchange',()=>{const c=readLink(location.hash);if(c&&(c.u!==cfg?.u||c.k!==cfg?.k))start()});
 addEventListener('online',flush);
