@@ -161,12 +161,13 @@ async function flush(){
  flushing=false;
  if(queue.length)setTimeout(flush,isErr?15000:300)}
 async function load(...want){
- if(!cfg)return;loading++;if(!queue.length)say('Updating…');
+ if(!cfg)return;loading++;want.forEach(m=>asked[m]=Date.now());if(!queue.length)say('Updating…');
  try{const j=await call({action:'load',months:[...new Set(want)]});
   j.months.forEach(m=>months[m.month]=m);store.set('months',months);loading--;
   if(!queue.length)say('Up to date');soft();
  }catch(e){loading--;say(e.server?e.message:'Offline: showing the last copy',true);soft()}}
-const need=m=>[m,addMon(m,-1)].filter(x=>!months[x]);
+const asked={}; // when each month was last read, so tabs added or edited on the Mac show up
+const need=m=>[m,addMon(m,-1)].filter(x=>Date.now()-(asked[x]||0)>(months[x]?.exists?60000:5000));
 function ensure(m){const n=need(m);if(n.length)load(...n)}
 async function create(m){creating=true;render();
  try{(await call({action:'newMonth',month:m})).months.forEach(x=>months[x.month]=x);store.set('months',months);say(monName(m)+' tab created')}
