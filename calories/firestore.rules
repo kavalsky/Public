@@ -1,0 +1,27 @@
+rules_version = '2';
+// Calories: each person can only reach documents under their own user id.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid} {
+      function own() { return request.auth != null && request.auth.uid == uid; }
+      allow read, delete: if own();
+      allow create, update: if own()
+        && request.resource.data.keys().hasOnly(['target', 'foods'])
+        && (!('target' in request.resource.data)
+            || (request.resource.data.target is int
+                && request.resource.data.target >= 1200
+                && request.resource.data.target <= 6000))
+        && (!('foods' in request.resource.data)
+            || (request.resource.data.foods is string
+                && request.resource.data.foods.size() < 100000));
+      match /days/{day} {
+        allow read, delete: if own();
+        allow create, update: if own()
+          && day.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && request.resource.data.keys().hasOnly(['items'])
+          && request.resource.data.items is map
+          && request.resource.data.items.size() <= 200;
+      }
+    }
+  }
+}

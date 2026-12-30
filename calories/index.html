@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline' https://apis.google.com; img-src 'self' data:; connect-src 'self' https://*.googleapis.com https://apis.google.com; frame-src https://*.firebaseapp.com; manifest-src 'self'; worker-src 'self'">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Calories">
+<meta name="theme-color" content="#a3262a">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<title>Calories</title>
+<style>
+:root{--bg:#fff8e7;--ink:#2b1a10;--soft:#6b5444;--card:#fff;--line:#e6d3b3;--top:#a3262a;--on:#fff;--sel:#ffd25e;--err:#a3262a;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#1d1712;--ink:#fff3df;--soft:#d0bba6;--card:#30261e;--line:#4c3c30;--sel:#ffcf5a;--err:#ffaaa0;color-scheme:dark}}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,sans-serif;-webkit-text-size-adjust:100%}
+button{font:inherit;color:inherit;border:1px solid var(--line);background:var(--card);border-radius:14px;cursor:pointer;touch-action:manipulation}
+button:active{background:var(--sel);color:#2b1a10}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+header,main{max-width:480px;margin:auto;padding:14px 16px}
+.band{background:var(--top);color:var(--on);padding-top:env(safe-area-inset-top)}
+.band header{padding-top:8px}
+.days{display:flex;align-items:center;justify-content:center;gap:4px}
+.days button{width:48px;height:44px;border:0;background:none;color:var(--on);font-size:26px;line-height:1}
+.days button:disabled{opacity:.3}
+#day{flex:1;text-align:center;font-weight:600;font-size:17px;height:44px}
+#gear{font-size:21px}
+#left{font-size:38px;font-weight:700;line-height:1.1;margin:4px 0}
+.track{height:12px;border-radius:6px;background:#6f1518;overflow:hidden;margin:8px 0 6px}
+#prog{height:100%;width:0;background:#ffd25e}
+.under{display:flex;justify-content:space-between;gap:8px}
+main{padding-bottom:max(24px,env(safe-area-inset-bottom))}
+#msg{background:var(--card);border:2px solid var(--err);border-radius:14px;padding:10px 12px;margin-bottom:12px}
+#meals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:14px}
+#meals button{height:56px;font-size:14px;padding:0;line-height:1.25}
+#meals small{display:block;font-size:13px}
+#meals [aria-pressed=true]{background:var(--sel);color:#2b1a10;font-weight:700}
+#meals [aria-pressed=true] small{font-weight:400}
+#list{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px 12px;margin-bottom:14px}
+#list>div{display:flex;align-items:center;gap:4px;padding:8px 0}
+#list>div+div{border-top:1px solid var(--line)}
+#list span{flex:1;font-weight:600;line-height:1.25;overflow-wrap:anywhere}
+#list small{display:block;font-size:14px;font-weight:400;color:var(--soft)}
+#list output{width:30px;text-align:center}
+#list button{width:44px;height:44px;flex:none;padding:0;font-weight:700}
+#grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#grid button{min-height:104px;padding:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:600;line-height:1.25;overflow-wrap:anywhere}
+#grid b{font-size:38px;line-height:1.2;font-weight:400}
+#grid small{font-size:14px;font-weight:400;color:var(--soft);margin-top:2px}
+#grid .new{border:2px dashed var(--soft);background:none}
+#back,#edit{width:100%;height:52px;margin-bottom:10px;font-weight:600}
+#edit{margin:12px 0 0}
+form label,form .lab{display:block;font-weight:600;margin:12px 0 4px}
+h2{font-size:22px;margin:4px 0}
+form input,form select{font:inherit;font-size:16px;width:100%;height:48px;padding:0 12px;border:1px solid var(--soft);border-radius:12px;background:var(--card);color:var(--ink)}
+#found button{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;min-height:48px;margin-top:6px;padding:6px 12px;text-align:start}
+#found small{font-size:14px;color:var(--soft);flex:none;max-width:50%;text-align:end}
+#icons{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+#icons button{height:48px;padding:0;font-size:26px}
+#icons [aria-pressed=true]{background:var(--sel);outline:3px solid var(--ink)}
+.err{color:var(--err);font-size:14px;min-height:20px}
+.acts{display:flex;gap:8px;margin-top:8px}
+.acts:has(.save){position:sticky;bottom:0;background:var(--bg);padding:8px 0 max(8px,env(safe-area-inset-bottom))}
+.acts button{flex:1;height:52px;font-weight:700}
+.acts .save,#signin{flex:2;background:var(--top);color:var(--on);border-color:var(--top)}
+#hello{text-align:center;padding-top:15vh}
+#hello div{font-size:72px;line-height:1.2}
+#signin{width:100%;height:60px;font-size:18px;font-weight:700;margin-top:20px}
+</style>
+</head>
+<body>
+<section id="hello" hidden><main>
+<div aria-hidden="true">🍎</div><h2>Calories</h2>
+<p id="hint">Sign in once with your Google account. Only you can see what you log.</p>
+<button id="signin">Sign in with Google</button>
+<p class="err" id="esign" aria-live="polite"></p>
+</main></section>
+<section id="app" hidden>
+<div class="band"><header>
+<div class="days"><button id="prev" aria-label="Previous day">‹</button><button id="day"></button><button id="next" aria-label="Next day">›</button><button id="gear" aria-label="Settings">⚙︎</button></div>
+<div id="left" aria-live="polite"></div>
+<div class="track"><div id="prog"></div></div>
+<div class="under"><span id="eaten"></span><span id="sync"></span></div>
+</header></div>
+<main>
+<div id="msg" role="alert" hidden></div>
+<div id="meals"></div>
+<div id="list" hidden></div>
+<button id="back" hidden></button>
+<div id="grid"></div>
+<button id="edit" hidden></button>
+<form id="form" novalidate hidden>
+<h2 id="ftitle"></h2>
+<label for="fname">Name</label><input id="fname" maxlength="60" autocomplete="off" placeholder="Type to search the food list" aria-describedby="ename"><div id="found"></div><div class="err" id="ename" aria-live="polite"></div>
+<label for="fport">Usual portion</label><input id="fport" maxlength="60" autocomplete="off" placeholder="e.g. 1 slice, 100 g">
+<label for="fkcal">Calories in that portion</label><input id="fkcal" inputmode="numeric" autocomplete="off" aria-describedby="ekcal"><div class="err" id="ekcal" aria-live="polite"></div>
+<label for="fcat">Category</label><select id="fcat"></select>
+<div class="lab" id="lpic">Picture</div><div id="icons" role="group" aria-labelledby="lpic"></div>
+<div class="acts"><button type="button" id="fcancel">Cancel</button><button type="submit" class="save">Save</button></div>
+<div class="acts"><button type="button" id="fdel">🗑️ Delete this food</button></div>
+</form>
+<form id="setup" novalidate hidden>
+<h2>Settings</h2>
+<label for="ftarget">Daily calorie target</label><input id="ftarget" inputmode="numeric" autocomplete="off" aria-describedby="etarget"><div class="err" id="etarget" aria-live="polite"></div>
+<div class="acts"><button type="button" id="scancel">Cancel</button><button type="submit" class="save">Save</button></div>
+<p id="who"></p>
+<div class="acts"><button type="button" id="signout">Sign out</button></div>
+<div class="err" id="eout" aria-live="polite"></div>
+</form>
+</main>
+</section>
+<script type="module">
+import * as F from './firebase.js';
+import {DEFAULTS,DB} from './foods.js';
+import {config} from './config.js';
+const $=i=>document.getElementById(i),n=x=>Math.round(x).toLocaleString('en');
+const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
+const el=(t,html)=>{const x=document.createElement(t);x.innerHTML=html;return x};
+const btn=(html,fn)=>{const b=el('button',html);b.type='button';b.onclick=()=>{fn();draw()};return b};
+const MEALS=['Breakfast','Lunch','Dinner','Snack'],TARGET=1500;
+const PICS=[...'🍞🥖🫓🥐🥣🥞🥚🍳🧀🥛🍦🍝🍚🥔🍟🍗🍖🥩🐟🥫🌭🍔🍕🥪🥗🥒🍅🥕🥦🌽🍆🥑🍎🍌🍊🍇🍓🍉🍑🍐🥜🫒🧈🍯☕🍵🧃🥤💧🍷🍺🍪🍫🍰🍩🍿🥨🍲🍛⭐'];
+const pad=x=>String(x).padStart(2,'0'),iso=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`,today=()=>iso(new Date());
+const shift=(s,k)=>{const[y,m,d]=s.split('-').map(Number);return iso(new Date(y,m-1,d+k))};
+const mealNow=()=>{const h=new Date().getHours();return h<11?0:h<16?1:h>=18&&h<22?2:3};
+const fresh=()=>JSON.parse(JSON.stringify(DEFAULTS));
+
+/* ---- state ---- */
+let C=fresh(),target=TARGET,items={},pending=false;
+let S={date:today(),meal:mealNow(),cat:null,open:false,edit:false,form:null,setup:false};
+let auth,db,user=null,stopUser,stopDay;
+
+/* ---- cloud: users/{uid} holds target and foods, users/{uid}/days/{date} holds that day's items ---- */
+const fail=e=>{console.error(e);$('msg').textContent=e.code==='permission-denied'?'The cloud refused this change, so it was not saved.':'Could not save: '+(e.code||e.message);$('msg').hidden=false};
+const userDoc=()=>F.doc(db,'users',user.uid);
+const save=(ref,data)=>F.setDoc(ref,data,{merge:true}).catch(fail);
+const put=(id,item)=>save(F.doc(db,'users',user.uid,'days',S.date),{items:{[id]:item??F.deleteField()}});
+const keepFoods=()=>save(userDoc(),{foods:JSON.stringify(C)});
+function readFoods(t){
+ try{const c=JSON.parse(t);if(Array.isArray(c)&&c.length===DEFAULTS.length&&c.every(x=>Array.isArray(x[2])))return c}catch{}
+ return fresh();
+}
+function watchUser(){
+ stopUser?.();let asked=false;
+ stopUser=F.onSnapshot(userDoc(),s=>{
+  const d=s.data()||{};
+  target=d.target||TARGET;
+  if(!S.form&&!S.edit)C=d.foods?readFoods(d.foods):fresh();
+  if(!d.target&&!s.metadata.fromCache&&!asked){asked=true;openSetup()}
+  draw();
+ },fail);
+}
+function watchDay(){
+ stopDay?.();items={};pending=false;
+ stopDay=F.onSnapshot(F.doc(db,'users',user.uid,'days',S.date),{includeMetadataChanges:true},s=>{
+  items=s.data()?.items||{};pending=s.metadata.hasPendingWrites;draw();
+ },fail);
+}
+
+/* ---- actions ---- */
+const add=f=>{const t=Date.now();put('i'+t.toString(36)+Math.random().toString(36).slice(2,6),{name:f[1],p:f[2],k:f[3],q:1,m:S.meal,t});S.open=true;go(null)};
+const setQ=(e,q)=>{if(q>=.5&&q<=20){const{id,...x}=e;put(id,{...x,q})}};
+const go=i=>{S.cat=i;S.edit=false;S.form=null;scrollTo(0,0)};
+function goDay(d){if(d>today())return;S.date=d;S.open=d!==today();S.setup=false;go(null);watchDay();draw()}
+
+/* ---- screen ---- */
+function draw(){
+ if(!user)return;
+ const all=Object.entries(items).map(([id,e])=>({...e,id})).sort((a,b)=>a.t-b.t);
+ const s=all.reduce((a,e)=>a+e.k*e.q,0),d=target-s,now=today();
+ const[y,m,dd]=S.date.split('-').map(Number);
+ $('day').textContent=S.date===now?'Today':S.date===shift(now,-1)?'Yesterday':new Date(y,m-1,dd).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
+ $('next').disabled=S.date>=now;
+ $('left').textContent=d>=0?n(d)+' kcal left':n(-d)+' kcal over';
+ $('eaten').textContent=n(s)+' of '+n(target)+' eaten';
+ $('sync').textContent=pending?'Saving…':'';
+ $('prog').style.width=Math.min(100,s/target*100)+'%';
+ const c=S.cat===null?null:C[S.cat],fm=S.form,busy=!!fm||S.setup;
+ $('meals').hidden=S.setup;$('setup').hidden=!S.setup;
+ $('meals').replaceChildren(...MEALS.map((t,i)=>{
+  const k=all.reduce((a,e)=>a+(e.m===i?e.k*e.q:0),0);
+  const b=btn(`${t}<small>${n(k)} kcal</small>`,()=>{S.open=S.meal!==i||!S.open;S.meal=i});
+  b.setAttribute('aria-pressed',i===S.meal);b.setAttribute('aria-expanded',i===S.meal&&S.open);return b}));
+ const mine=all.filter(e=>e.m===S.meal);
+ $('list').hidden=!S.open||!!c||busy;
+ $('list').replaceChildren(...(mine.length?mine.map(e=>{
+  const r=el('div',''),a=btn('−',()=>setQ(e,e.q-.5)),b=btn('+',()=>setQ(e,e.q+.5)),x=btn('🗑️',()=>put(e.id));
+  a.setAttribute('aria-label','Half a portion less of '+e.name);b.setAttribute('aria-label','Half a portion more of '+e.name);x.setAttribute('aria-label','Delete '+e.name);
+  r.append(el('span',`${esc(e.name)}<small>${esc(e.p)}, ${n(e.k*e.q)} kcal</small>`),a,el('output','×'+Number(e.q)),b,x);return r})
+  :[el('div','Nothing logged for '+MEALS[S.meal].toLowerCase()+' yet')]));
+ $('back').hidden=!c||busy;$('grid').hidden=busy;$('form').hidden=!fm||S.setup;
+ $('edit').hidden=!c||busy||!c[2].length;
+ $('edit').textContent=S.edit?'✓ Done editing':'✏️ Edit foods';
+ if(c)$('back').textContent=S.edit?'Tap a food to change it':'← '+c[1];
+ $('grid').replaceChildren(...(c?[...c[2].map((f,i)=>btn(`<b aria-hidden="true">${esc(f[0])}</b><span>${S.edit?'✏️ ':''}${esc(f[1])}</span><small>${esc(f[2])}, ${n(f[3])} kcal</small>`,()=>S.edit?openForm(i):add(f))),plus()]
+  :C.map((x,i)=>btn(`<b aria-hidden="true">${esc(x[0])}</b>${esc(x[1])}`,()=>go(i)))));
+ if(fm)$('icons').replaceChildren(...[...new Set([fm.icon,...C[S.cat][2].map(f=>f[0]),...PICS])].map(p=>{
+  const b=btn(esc(p),()=>fm.icon=p);b.setAttribute('aria-pressed',p===fm.icon);return b}));
+}
+function plus(){const b=btn('<b aria-hidden="true">+</b>Add food',()=>openForm(null));b.className='new';return b}
+
+/* ---- add or change a food ---- */
+let per=0;
+function openForm(i){
+ const f=i===null?[C[S.cat][0],'','','']:C[S.cat][2][i];
+ S.form={i,icon:f[0]};per=0;$('found').replaceChildren();
+ $('ftitle').textContent=i===null?'New food':'Change food';
+ $('fname').value=f[1];$('fport').value=f[2];$('fkcal').value=f[3];
+ $('fcat').replaceChildren(...C.map((x,j)=>new Option(x[1],j)));$('fcat').value=S.cat;
+ $('ename').textContent=$('ekcal').textContent='';$('fdel').hidden=i===null;scrollTo(0,0);
+}
+const shut=()=>{S.form=null;scrollTo(0,0);draw()};
+$('fcancel').onclick=shut;
+$('fname').oninput=()=>{
+ $('ename').textContent='';per=0;
+ const w=$('fname').value.toLowerCase().split(/\s+/).filter(Boolean),q=w.join(' ');
+ const hits=q.length<2?[]:DB.filter(f=>w.every(x=>f[0].toLowerCase().includes(x))).sort((a,b)=>b[0].toLowerCase().startsWith(q)-a[0].toLowerCase().startsWith(q)).slice(0,6);
+ $('found').replaceChildren(...hits.map(f=>btn(`<span>${esc(f[0])}</span><small>${esc(f[2])}, ${n(f[3])} kcal</small>`,()=>{
+  $('fname').value=f[0];$('fport').value=f[2];$('fkcal').value=f[3];per=f[1];if(f[4])S.form.icon=f[4];
+  $('ekcal').textContent='';$('found').replaceChildren()})));
+};
+// after picking from the list, changing the grams works out the calories again
+$('fport').oninput=()=>{const g=$('fport').value.match(/(\d+(?:\.\d+)?)\s*g\b/i);if(per&&g)$('fkcal').value=Math.round(per*g[1]/100)};
+$('fkcal').oninput=()=>{per=0;$('ekcal').textContent=''};
+$('fdel').onclick=()=>{C[S.cat][2].splice(S.form.i,1);if(!C[S.cat][2].length)S.edit=false;keepFoods();shut()};
+$('form').onsubmit=ev=>{
+ ev.preventDefault();
+ const name=$('fname').value.trim(),t=$('fkcal').value.trim(),k=Number(t),ok=/^\d+$/.test(t)&&k<=5000;
+ if(!ok){$('ekcal').textContent='Enter calories as a whole number, 0 to 5000';$('fkcal').focus()}
+ if(!name){$('ename').textContent='Enter a name';$('fname').focus()}
+ if(!name||!ok)return;
+ const{i,icon}=S.form,to=+$('fcat').value,food=[icon,name,$('fport').value.trim()||'1 portion',k];
+ if(i!==null&&to===S.cat)C[to][2][i]=food;
+ else{if(i!==null)C[S.cat][2].splice(i,1);C[to][2].push(food)}
+ if(to!==S.cat){S.cat=to;S.edit=false}
+ keepFoods();shut();
+};
+$('edit').onclick=()=>{S.edit=!S.edit;draw()};
+$('back').onclick=()=>{S.edit?S.edit=false:go(null);draw()};
+
+/* ---- days and settings ---- */
+$('prev').onclick=()=>goDay(shift(S.date,-1));
+$('next').onclick=()=>goDay(shift(S.date,1));
+$('day').onclick=()=>{S.meal=mealNow();goDay(today())};
+function openSetup(){S.setup=true;S.form=null;$('ftarget').value=target;$('etarget').textContent=$('eout').textContent='';$('who').textContent='Signed in as '+user.email;scrollTo(0,0)}
+$('gear').onclick=()=>{openSetup();draw()};
+$('scancel').onclick=()=>{S.setup=false;draw()};
+$('ftarget').oninput=()=>$('etarget').textContent='';
+$('setup').onsubmit=ev=>{
+ ev.preventDefault();const t=$('ftarget').value.trim(),k=Number(t);
+ if(!/^\d+$/.test(t)||k<1200||k>6000){$('etarget').textContent='Enter a whole number from 1200 to 6000';$('ftarget').focus();return}
+ target=k;save(userDoc(),{target:k});S.setup=false;document.activeElement?.blur();draw();
+};
+$('signout').onclick=async()=>{
+ $('eout').textContent='Signing out…';
+ const done=await Promise.race([F.waitForPendingWrites(db).then(()=>true),new Promise(r=>setTimeout(()=>r(false),5000))]);
+ if(!done){$('eout').textContent='Some entries have not reached the cloud yet. Try again when you are online.';return}
+ stopUser?.();stopDay?.();await F.signOut(auth);
+ try{await F.terminate(db);await F.clearIndexedDbPersistence(db)}catch{}
+ location.reload();
+};
+
+/* ---- start ---- */
+function start(){
+ if(!config){$('hello').hidden=false;$('signin').hidden=true;$('hint').textContent='This app is still being set up.';return}
+ const app=F.initializeApp(config);
+ auth=F.initializeAuth(app,{persistence:[F.indexedDBLocalPersistence,F.browserLocalPersistence],popupRedirectResolver:F.browserPopupRedirectResolver});
+ db=F.initializeFirestore(app,{localCache:F.persistentLocalCache({tabManager:F.persistentMultipleTabManager()})});
+ F.onAuthStateChanged(auth,u=>{
+  user=u;$('hello').hidden=!!u;$('app').hidden=!u;
+  if(u){watchUser();watchDay();draw()}else{stopUser?.();stopDay?.()}
+ });
+}
+$('signin').onclick=()=>{
+ const g=new F.GoogleAuthProvider();g.setCustomParameters({prompt:'select_account'});$('esign').textContent='';
+ F.signInWithPopup(auth,g).catch(e=>{if(!/popup-closed|cancelled-popup/.test(e.code))$('esign').textContent='Sign-in did not work ('+(e.code||e.message)+'). Please try again.'});
+};
+// left open overnight, or for a while: come back to today and the right meal
+let away=Date.now(),awayDay=today();
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden){away=Date.now();awayDay=today();return}
+ if(!user||S.form||S.setup)return;
+ if(Date.now()-away>18e5||today()!==awayDay){S.meal=mealNow();S.open=false;if(S.date!==today())goDay(today());else draw()}
+});
+start();
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
