@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Calories">
-<meta name="theme-color" content="#a3262a">
+<meta name="theme-color" id="tint" content="#1f7a3a">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
@@ -24,7 +24,8 @@ button{font:inherit;color:inherit;border:1px solid var(--line);background:var(--
 button:active{background:var(--sel);color:#2b1a10}
 button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 header,main{max-width:480px;margin:auto;padding:14px 16px}
-.band{background:var(--top);color:var(--on);padding-top:env(safe-area-inset-top)}
+.band{--track:#12502a;background:#1f7a3a;color:var(--on);padding-top:env(safe-area-inset-top)}
+.band.over{--track:#6f1518;background:#a3262a}
 .band header{padding-top:8px}
 .days{display:flex;align-items:center;justify-content:center;gap:4px}
 .days button{width:48px;height:44px;border:0;background:none;color:var(--on);font-size:26px;line-height:1}
@@ -32,7 +33,7 @@ header,main{max-width:480px;margin:auto;padding:14px 16px}
 #day{flex:1;text-align:center;font-weight:600;font-size:17px;height:44px}
 #gear{font-size:21px}
 #left{font-size:38px;font-weight:700;line-height:1.1;margin:4px 0}
-.track{height:12px;border-radius:6px;background:#6f1518;overflow:hidden;margin:8px 0 6px}
+.track{height:12px;border-radius:6px;background:var(--track);overflow:hidden;margin:8px 0 6px}
 #prog{height:100%;width:0;background:#ffd25e}
 .under{display:flex;justify-content:space-between;gap:8px}
 main{padding-bottom:max(24px,env(safe-area-inset-bottom))}
@@ -82,7 +83,7 @@ form input,form select{font:inherit;font-size:16px;width:100%;height:48px;paddin
 <p class="err" id="esign" aria-live="polite"></p>
 </main></section>
 <section id="app" hidden>
-<div class="band"><header>
+<div class="band" id="band"><header>
 <div class="days"><button id="prev" aria-label="Previous day">‹</button><button id="day"></button><button id="next" aria-label="Next day">›</button><button id="gear" aria-label="Settings">⚙︎</button></div>
 <div id="left" aria-live="polite"></div>
 <div class="track"><div id="prog"></div></div>
@@ -176,6 +177,7 @@ function draw(){
  const[y,m,dd]=S.date.split('-').map(Number);
  $('day').textContent=S.date===now?'Today':S.date===shift(now,-1)?'Yesterday':new Date(y,m-1,dd).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
  $('next').disabled=S.date>=now;
+ $('band').classList.toggle('over',d<0);$('tint').content=d<0?'#a3262a':'#1f7a3a';
  $('left').textContent=d>=0?n(d)+' kcal left':n(-d)+' kcal over';
  $('eaten').textContent=n(s)+' of '+n(target)+' eaten';
  $('sync').textContent=pending?'Saving…':'';
