@@ -35,6 +35,7 @@ header,main{max-width:480px;margin:auto;padding:14px 16px}
 #left{font-size:38px;font-weight:700;line-height:1.1;margin:4px 0}
 .track{height:12px;border-radius:6px;background:var(--track);overflow:hidden;margin:8px 0 6px}
 #prog{height:100%;width:0;background:#ffd25e}
+#weight.old{border-style:dashed;font-weight:400}
 #weight{flex:none;min-height:44px;padding:4px 12px;border-color:#ffffff80;background:none;color:var(--on);font-size:17px;font-weight:600}
 .under{display:flex;align-items:center;justify-content:space-between;gap:8px}
 main{padding-bottom:max(24px,env(safe-area-inset-bottom))}
@@ -143,9 +144,9 @@ const mealNow=()=>{const h=new Date().getHours();return h<11?0:h<16?1:h>=18&&h<2
 const fresh=()=>JSON.parse(JSON.stringify(DEFAULTS));
 
 /* ---- state ---- */
-let C=fresh(),target=TARGET,items={},weight=null,pending=false;
+let C=fresh(),target=TARGET,items={},weight=null,weights=[],pending=false;
 let S={date:today(),meal:mealNow(),cat:null,open:false,edit:false,form:null,setup:false,weigh:false};
-let auth,db,user=null,stopUser,stopDay;
+let auth,db,user=null,stopUser,stopDay,stopW;
 
 /* ---- cloud: users/{uid} holds target and foods, users/{uid}/days/{date} holds that day's items ---- */
 const fail=e=>{console.error(e);$('msg').textContent=e.code==='permission-denied'?'The cloud refused this change, so it was not saved.':'Could not save: '+(e.code||e.message);$('msg').hidden=false};
@@ -167,6 +168,15 @@ function watchUser(){
   draw();
  },fail);
 }
+// every day that has a weight, oldest first
+function watchWeights(){
+ stopW?.();
+ stopW=F.onSnapshot(F.query(F.collection(db,'users',user.uid,'days'),F.orderBy('w')),s=>{
+  weights=s.docs.map(d=>[d.id,d.data().w]).sort((a,b)=>a[0]<b[0]?-1:1);draw();
+ },fail);
+}
+const lastBefore=d=>weights.filter(x=>x[0]<d).pop();
+const dayName=d=>{const[y,m,k]=d.split('-').map(Number);return new Date(y,m-1,k).toLocaleDateString('en-GB',{day:'numeric',month:'short'})};
 function watchDay(){
  stopDay?.();items={};weight=null;pending=false;
  stopDay=F.onSnapshot(F.doc(db,'users',user.uid,'days',S.date),{includeMetadataChanges:true},s=>{
@@ -194,7 +204,10 @@ function draw(){
  $('sync').textContent=pending?'· Saving…':'';
  $('prog').style.width=Math.min(100,s/target*100)+'%';
  const c=S.cat===null?null:C[S.cat],fm=S.form,busy=!!fm||S.setup||S.weigh;
- $('weight').textContent=weight===null?'⚖️ Weight':'⚖️ '+weight.toFixed(1)+' kg';$('weight').setAttribute('aria-label',weight===null?'Add weight':'Change weight, '+weight.toFixed(1)+' kg');$('weigh').hidden=!S.weigh;
+ const w0=weight===null?lastBefore(S.date):null,kg=weight??w0?.[1];
+ $('weight').textContent=kg==null?'⚖️ Weight':'⚖️ '+kg.toFixed(1)+' kg';$('weight').classList.toggle('old',!!w0);
+ $('weight').setAttribute('aria-label',kg==null?'Add weight':w0?`Last weight ${kg.toFixed(1)} kg, from ${dayName(w0[0])}. Add weight`:`Change weight, ${kg.toFixed(1)} kg`);
+ $('weigh').hidden=!S.weigh;
  $('meals').hidden=S.setup||S.weigh;$('setup').hidden=!S.setup;
  $('meals').replaceChildren(...MEALS.map((t,i)=>{
   const k=all.reduce((a,e)=>a+(e.m===i?e.k*e.q:0),0);
@@ -261,10 +274,9 @@ $('back').onclick=()=>{S.edit?S.edit=false:go(null);draw()};
 $('prev').onclick=()=>goDay(shift(S.date,-1));
 $('next').onclick=()=>goDay(shift(S.date,1));
 $('day').onclick=()=>{S.meal=mealNow();goDay(today())};
-const lastW=v=>{try{if(v===undefined)return localStorage.getItem('calories-weight-'+user.uid);v===null?localStorage.removeItem('calories-weight-'+user.uid):localStorage.setItem('calories-weight-'+user.uid,v)}catch{return null}};
 $('weight').onclick=()=>{
- S.weigh=true;S.setup=false;S.form=null;const l=lastW();
- $('wtitle').textContent='Weight: '+$('day').textContent;$('fweight').value=weight??'';$('fweight').placeholder=l?'Last entered: '+l:'e.g. 70.5';
+ S.weigh=true;S.setup=false;S.form=null;const l=lastBefore(S.date);
+ $('wtitle').textContent='Weight: '+$('day').textContent;$('fweight').value=weight??'';$('fweight').placeholder=l?`Last: ${l[1].toFixed(1)} on ${dayName(l[0])}`:'e.g. 70.5';
  $('eweight').textContent='';$('wdel').hidden=weight===null;draw();scrollTo(0,0);$('fweight').focus();
 };
 const shutW=()=>{S.weigh=false;document.activeElement?.blur();draw()};
@@ -275,7 +287,7 @@ $('fweight').oninput=()=>$('eweight').textContent='';
 $('weigh').onsubmit=ev=>{
  ev.preventDefault();const t=$('fweight').value.trim().replace(',','.'),k=Math.round(Number(t)*10)/10;
  if(!/^\d+(\.\d+)?$/.test(t)||k<25||k>300){$('eweight').textContent='Enter a weight in kg, from 25 to 300';$('fweight').focus();return}
- weight=k;lastW(k);putW(k);shutW();
+ weight=k;putW(k);shutW();
 };
 function openSetup(){S.setup=true;S.weigh=false;S.form=null;$('ftarget').value=target;$('etarget').textContent=$('eout').textContent='';$('who').textContent='Signed in as '+user.email;scrollTo(0,0)}
 $('gear').onclick=()=>{openSetup();draw()};
@@ -290,7 +302,7 @@ $('signout').onclick=async()=>{
  $('eout').textContent='Signing out…';
  const done=await Promise.race([F.waitForPendingWrites(db).then(()=>true),new Promise(r=>setTimeout(()=>r(false),5000))]);
  if(!done){$('eout').textContent='Some entries have not reached the cloud yet. Try again when you are online.';return}
- stopUser?.();stopDay?.();lastW(null);await F.signOut(auth);
+ stopUser?.();stopDay?.();stopW?.();await F.signOut(auth);
  try{await F.terminate(db);await F.clearIndexedDbPersistence(db)}catch{}
  location.reload();
 };
@@ -303,7 +315,7 @@ function start(){
  db=F.initializeFirestore(app,{localCache:F.persistentLocalCache({tabManager:F.persistentMultipleTabManager()})});
  F.onAuthStateChanged(auth,u=>{
   user=u;$('hello').hidden=!!u;$('app').hidden=!u;
-  if(u){watchUser();watchDay();draw()}else{stopUser?.();stopDay?.()}
+  if(u){watchUser();watchWeights();watchDay();draw()}else{stopUser?.();stopDay?.();stopW?.();weights=[]}
  });
 }
 $('signin').onclick=()=>{
@@ -317,6 +329,7 @@ document.addEventListener('visibilitychange',()=>{
  if(!user||S.form||S.setup||S.weigh)return;
  if(Date.now()-away>18e5||today()!==awayDay){S.meal=mealNow();S.open=false;if(S.date!==today())goDay(today());else draw()}
 });
+try{Object.keys(localStorage).filter(k=>k.startsWith('calories-weight-')).forEach(k=>localStorage.removeItem(k))}catch{} // left by an earlier version
 start();
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
