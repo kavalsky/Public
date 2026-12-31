@@ -122,6 +122,8 @@ form input,form select{font:inherit;font-size:16px;width:100%;height:48px;paddin
 <h2>Settings</h2>
 <label for="ftarget">Daily calorie target</label><input id="ftarget" inputmode="numeric" autocomplete="off" aria-describedby="etarget"><div class="err" id="etarget" aria-live="polite"></div>
 <div class="acts"><button type="button" id="scancel">Cancel</button><button type="submit" class="save">Save</button></div>
+<div class="acts"><button type="button" id="export"></button></div>
+<div class="err" id="eexport" aria-live="polite"></div>
 <p id="who"></p>
 <div class="acts"><button type="button" id="signout">Sign out</button></div>
 <div class="err" id="eout" aria-live="polite"></div>
@@ -289,7 +291,7 @@ $('weigh').onsubmit=ev=>{
  if(!/^\d+(\.\d+)?$/.test(t)||k<25||k>300){$('eweight').textContent='Enter a weight in kg, from 25 to 300';$('fweight').focus();return}
  weight=k;putW(k);shutW();
 };
-function openSetup(){S.setup=true;S.weigh=false;S.form=null;$('ftarget').value=target;$('etarget').textContent=$('eout').textContent='';$('who').textContent='Signed in as '+user.email;scrollTo(0,0)}
+function openSetup(){ready=null;$('export').textContent='Export my log (CSV)';$('eexport').textContent='';S.setup=true;S.weigh=false;S.form=null;$('ftarget').value=target;$('etarget').textContent=$('eout').textContent='';$('who').textContent='Signed in as '+user.email;scrollTo(0,0)}
 $('gear').onclick=()=>{openSetup();draw()};
 $('scancel').onclick=()=>{S.setup=false;draw()};
 $('ftarget').oninput=()=>$('etarget').textContent='';
@@ -297,6 +299,33 @@ $('setup').onsubmit=ev=>{
  ev.preventDefault();const t=$('ftarget').value.trim(),k=Number(t);
  if(!/^\d+$/.test(t)||k<1200||k>6000){$('etarget').textContent='Enter a whole number from 1200 to 6000';$('ftarget').focus();return}
  target=k;save(userDoc(),{target:k});S.setup=false;document.activeElement?.blur();draw();
+};
+// all days as a CSV file: the share sheet on phones, a normal download on computers
+let ready=null;
+const cell=v=>{let t=String(v??'');if(typeof v==='string'&&/^[=+\-@]/.test(t))t="'"+t;return /[",\n\r]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t};
+async function makeCsv(){
+ const got=await F.getDocs(F.collection(db,'users',user.uid,'days')),rows=[['date','time','meal','food','portion','quantity','kcal','weight_kg']];
+ for(const d of [...got.docs].sort((a,b)=>a.id<b.id?-1:1)){
+  const x=d.data(),its=Object.values(x.items||{}).sort((a,b)=>a.m-b.m||a.t-b.t),w=x.w??'';
+  for(const e of its){const t=new Date(e.t);rows.push([d.id,pad(t.getHours())+':'+pad(t.getMinutes()),MEALS[e.m],e.name,e.p,e.q,Math.round(e.k*e.q),w])}
+  if(!its.length&&w!=='')rows.push([d.id,'','','','','','',w]);
+ }
+ return{file:new File(['\ufeff'+rows.map(r=>r.map(cell).join(',')).join('\r\n')+'\r\n'],`calories-${today()}.csv`,{type:'text/csv'}),n:rows.length-1,cached:got.metadata.fromCache};
+}
+$('export').onclick=async()=>{
+ const b=$('export'),m=$('eexport');m.textContent='';
+ try{
+  if(!ready){b.textContent='Preparing…';ready=await makeCsv()}
+  b.textContent='Export my log (CSV)';
+  if(!ready.n){ready=null;m.textContent='Nothing logged yet.';return}
+  const{file,cached}=ready;
+  if(matchMedia('(pointer:coarse)').matches&&navigator.canShare?.({files:[file]}))await navigator.share({files:[file]});
+  else{const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
+  ready=null;if(cached)m.textContent='You are offline, so the file holds only the days saved on this device.';
+ }catch(e){
+  if(e.name==='NotAllowedError'&&ready){b.textContent='File ready: tap to save it';return}
+  ready=null;b.textContent='Export my log (CSV)';if(e.name!=='AbortError')m.textContent='Could not export ('+(e.code||e.message)+').';
+ }
 };
 $('signout').onclick=async()=>{
  $('eout').textContent='Signing out…';
