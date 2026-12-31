@@ -55,8 +55,12 @@ main{padding-bottom:max(24px,env(safe-area-inset-bottom))}
 #grid b{font-size:38px;line-height:1.2;font-weight:400}
 #grid small{font-size:14px;font-weight:400;color:var(--soft);margin-top:2px}
 #grid .new{border:2px dashed var(--soft);background:none}
-#back,#edit{width:100%;height:52px;margin-bottom:10px;font-weight:600}
-#edit{margin:12px 0 0}
+#nav{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:12px;background:var(--bg);padding:max(6px,env(safe-area-inset-top)) 0 10px;margin-top:-6px}
+#back{flex:none;display:flex;align-items:center;gap:8px;height:56px;padding:0 20px 0 14px;background:#1f7a3a;border-color:#1f7a3a;color:#fff;font-size:19px;font-weight:700}
+#back:active{background:var(--sel);color:#2b1a10}
+#back svg{width:28px;height:28px;flex:none}
+#cname{flex:1;font-size:19px;line-height:1.2;margin:0}
+#edit{width:100%;height:52px;margin:12px 0 0;font-weight:600}
 form label,form .lab{display:block;font-weight:600;margin:12px 0 4px}
 h2{font-size:22px;margin:4px 0}
 form input,form select{font:inherit;font-size:16px;width:100%;height:48px;padding:0 12px;border:1px solid var(--soft);border-radius:12px;background:var(--card);color:var(--ink)}
@@ -93,7 +97,7 @@ form input,form select{font:inherit;font-size:16px;width:100%;height:48px;paddin
 <div id="msg" role="alert" hidden></div>
 <div id="meals"></div>
 <div id="list" hidden></div>
-<button id="back" hidden></button>
+<div id="nav" hidden><button id="back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4M11 5l-7 7 7 7"/></svg>Back</button><h2 id="cname"></h2></div>
 <div id="grid"></div>
 <button id="edit" hidden></button>
 <form id="form" novalidate hidden>
@@ -195,10 +199,10 @@ function draw(){
   a.setAttribute('aria-label','Half a portion less of '+e.name);b.setAttribute('aria-label','Half a portion more of '+e.name);x.setAttribute('aria-label','Delete '+e.name);
   r.append(el('span',`${esc(e.name)}<small>${esc(e.p)}, ${n(e.k*e.q)} kcal</small>`),a,el('output','×'+Number(e.q)),b,x);return r})
   :[el('div','Nothing logged for '+MEALS[S.meal].toLowerCase()+' yet')]));
- $('back').hidden=!c||busy;$('grid').hidden=busy;$('form').hidden=!fm||S.setup;
+ $('nav').hidden=!c||busy;$('grid').hidden=busy;$('form').hidden=!fm||S.setup;
  $('edit').hidden=!c||busy||!c[2].length;
  $('edit').textContent=S.edit?'✓ Done editing':'✏️ Edit foods';
- if(c)$('back').textContent=S.edit?'Tap a food to change it':'← '+c[1];
+ if(c)$('cname').textContent=S.edit?'Tap a food to change it':c[1];
  $('grid').replaceChildren(...(c?[...c[2].map((f,i)=>btn(`<b aria-hidden="true">${esc(f[0])}</b><span>${S.edit?'✏️ ':''}${esc(f[1])}</span><small>${esc(f[2])}, ${n(f[3])} kcal</small>`,()=>S.edit?openForm(i):add(f))),plus()]
   :C.map((x,i)=>btn(`<b aria-hidden="true">${esc(x[0])}</b>${esc(x[1])}`,()=>go(i)))));
  if(fm)$('icons').replaceChildren(...[...new Set([fm.icon,...C[S.cat][2].map(f=>f[0]),...PICS])].map(p=>{
