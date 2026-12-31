@@ -35,7 +35,8 @@ header,main{max-width:480px;margin:auto;padding:14px 16px}
 #left{font-size:38px;font-weight:700;line-height:1.1;margin:4px 0}
 .track{height:12px;border-radius:6px;background:var(--track);overflow:hidden;margin:8px 0 6px}
 #prog{height:100%;width:0;background:#ffd25e}
-.under{display:flex;justify-content:space-between;gap:8px}
+#weight{flex:none;min-height:44px;padding:4px 12px;border-color:#ffffff80;background:none;color:var(--on);font-size:17px;font-weight:600}
+.under{display:flex;align-items:center;justify-content:space-between;gap:8px}
 main{padding-bottom:max(24px,env(safe-area-inset-bottom))}
 #msg{background:var(--card);border:2px solid var(--err);border-radius:14px;padding:10px 12px;margin-bottom:12px}
 #meals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:14px}
@@ -91,7 +92,7 @@ form input,form select{font:inherit;font-size:16px;width:100%;height:48px;paddin
 <div class="days"><button id="prev" aria-label="Previous day">‹</button><button id="day"></button><button id="next" aria-label="Next day">›</button><button id="gear" aria-label="Settings">⚙︎</button></div>
 <div id="left" aria-live="polite"></div>
 <div class="track"><div id="prog"></div></div>
-<div class="under"><span id="eaten"></span><span id="sync"></span></div>
+<div class="under"><span><span id="eaten"></span> <span id="sync"></span></span><button id="weight"></button></div>
 </header></div>
 <main>
 <div id="msg" role="alert" hidden></div>
@@ -109,6 +110,12 @@ form input,form select{font:inherit;font-size:16px;width:100%;height:48px;paddin
 <div class="lab" id="lpic">Picture</div><div id="icons" role="group" aria-labelledby="lpic"></div>
 <div class="acts"><button type="button" id="fcancel">Cancel</button><button type="submit" class="save">Save</button></div>
 <div class="acts"><button type="button" id="fdel">🗑️ Delete this food</button></div>
+</form>
+<form id="weigh" novalidate hidden>
+<h2 id="wtitle"></h2>
+<label for="fweight">Weight in kg</label><input id="fweight" inputmode="decimal" autocomplete="off" aria-describedby="eweight"><div class="err" id="eweight" aria-live="polite"></div>
+<div class="acts"><button type="button" id="wcancel">Cancel</button><button type="submit" class="save">Save</button></div>
+<div class="acts"><button type="button" id="wdel">🗑️ Remove this weight</button></div>
 </form>
 <form id="setup" novalidate hidden>
 <h2>Settings</h2>
@@ -136,8 +143,8 @@ const mealNow=()=>{const h=new Date().getHours();return h<11?0:h<16?1:h>=18&&h<2
 const fresh=()=>JSON.parse(JSON.stringify(DEFAULTS));
 
 /* ---- state ---- */
-let C=fresh(),target=TARGET,items={},pending=false;
-let S={date:today(),meal:mealNow(),cat:null,open:false,edit:false,form:null,setup:false};
+let C=fresh(),target=TARGET,items={},weight=null,pending=false;
+let S={date:today(),meal:mealNow(),cat:null,open:false,edit:false,form:null,setup:false,weigh:false};
 let auth,db,user=null,stopUser,stopDay;
 
 /* ---- cloud: users/{uid} holds target and foods, users/{uid}/days/{date} holds that day's items ---- */
@@ -161,9 +168,9 @@ function watchUser(){
  },fail);
 }
 function watchDay(){
- stopDay?.();items={};pending=false;
+ stopDay?.();items={};weight=null;pending=false;
  stopDay=F.onSnapshot(F.doc(db,'users',user.uid,'days',S.date),{includeMetadataChanges:true},s=>{
-  items=s.data()?.items||{};pending=s.metadata.hasPendingWrites;draw();
+  items=s.data()?.items||{};weight=s.data()?.w??null;pending=s.metadata.hasPendingWrites;draw();
  },fail);
 }
 
@@ -171,7 +178,7 @@ function watchDay(){
 const add=f=>{const t=Date.now();put('i'+t.toString(36)+Math.random().toString(36).slice(2,6),{name:f[1],p:f[2],k:f[3],q:1,m:S.meal,t});S.open=true;go(null)};
 const setQ=(e,q)=>{if(q>=.5&&q<=20){const{id,...x}=e;put(id,{...x,q})}};
 const go=i=>{S.cat=i;S.edit=false;S.form=null;scrollTo(0,0)};
-function goDay(d){if(d>today())return;S.date=d;S.open=d!==today();S.setup=false;go(null);watchDay();draw()}
+function goDay(d){if(d>today())return;S.date=d;S.open=d!==today();S.setup=S.weigh=false;go(null);watchDay();draw()}
 
 /* ---- screen ---- */
 function draw(){
@@ -184,10 +191,11 @@ function draw(){
  $('band').classList.toggle('over',d<0);$('tint').content=d<0?'#a3262a':'#1f7a3a';
  $('left').textContent=d>=0?n(d)+' kcal left':n(-d)+' kcal over';
  $('eaten').textContent=n(s)+' of '+n(target)+' eaten';
- $('sync').textContent=pending?'Saving…':'';
+ $('sync').textContent=pending?'· Saving…':'';
  $('prog').style.width=Math.min(100,s/target*100)+'%';
- const c=S.cat===null?null:C[S.cat],fm=S.form,busy=!!fm||S.setup;
- $('meals').hidden=S.setup;$('setup').hidden=!S.setup;
+ const c=S.cat===null?null:C[S.cat],fm=S.form,busy=!!fm||S.setup||S.weigh;
+ $('weight').textContent=weight===null?'⚖️ Weight':'⚖️ '+weight.toFixed(1)+' kg';$('weight').setAttribute('aria-label',weight===null?'Add weight':'Change weight, '+weight.toFixed(1)+' kg');$('weigh').hidden=!S.weigh;
+ $('meals').hidden=S.setup||S.weigh;$('setup').hidden=!S.setup;
  $('meals').replaceChildren(...MEALS.map((t,i)=>{
   const k=all.reduce((a,e)=>a+(e.m===i?e.k*e.q:0),0);
   const b=btn(`${t}<small>${n(k)} kcal</small>`,()=>{S.open=S.meal!==i||!S.open;S.meal=i});
@@ -199,7 +207,7 @@ function draw(){
   a.setAttribute('aria-label','Half a portion less of '+e.name);b.setAttribute('aria-label','Half a portion more of '+e.name);x.setAttribute('aria-label','Delete '+e.name);
   r.append(el('span',`${esc(e.name)}<small>${esc(e.p)}, ${n(e.k*e.q)} kcal</small>`),a,el('output','×'+Number(e.q)),b,x);return r})
   :[el('div','Nothing logged for '+MEALS[S.meal].toLowerCase()+' yet')]));
- $('nav').hidden=!c||busy;$('grid').hidden=busy;$('form').hidden=!fm||S.setup;
+ $('nav').hidden=!c||busy;$('grid').hidden=busy;$('form').hidden=!fm||S.setup||S.weigh;
  $('edit').hidden=!c||busy||!c[2].length;
  $('edit').textContent=S.edit?'✓ Done editing':'✏️ Edit foods';
  if(c)$('cname').textContent=S.edit?'Tap a food to change it':c[1];
@@ -253,7 +261,23 @@ $('back').onclick=()=>{S.edit?S.edit=false:go(null);draw()};
 $('prev').onclick=()=>goDay(shift(S.date,-1));
 $('next').onclick=()=>goDay(shift(S.date,1));
 $('day').onclick=()=>{S.meal=mealNow();goDay(today())};
-function openSetup(){S.setup=true;S.form=null;$('ftarget').value=target;$('etarget').textContent=$('eout').textContent='';$('who').textContent='Signed in as '+user.email;scrollTo(0,0)}
+const lastW=v=>{try{if(v===undefined)return localStorage.getItem('calories-weight-'+user.uid);v===null?localStorage.removeItem('calories-weight-'+user.uid):localStorage.setItem('calories-weight-'+user.uid,v)}catch{return null}};
+$('weight').onclick=()=>{
+ S.weigh=true;S.setup=false;S.form=null;const l=lastW();
+ $('wtitle').textContent='Weight: '+$('day').textContent;$('fweight').value=weight??'';$('fweight').placeholder=l?'Last entered: '+l:'e.g. 70.5';
+ $('eweight').textContent='';$('wdel').hidden=weight===null;draw();scrollTo(0,0);$('fweight').focus();
+};
+const shutW=()=>{S.weigh=false;document.activeElement?.blur();draw()};
+const putW=v=>save(F.doc(db,'users',user.uid,'days',S.date),{w:v??F.deleteField()});
+$('wcancel').onclick=shutW;
+$('wdel').onclick=()=>{weight=null;putW(null);shutW()};
+$('fweight').oninput=()=>$('eweight').textContent='';
+$('weigh').onsubmit=ev=>{
+ ev.preventDefault();const t=$('fweight').value.trim().replace(',','.'),k=Math.round(Number(t)*10)/10;
+ if(!/^\d+(\.\d+)?$/.test(t)||k<25||k>300){$('eweight').textContent='Enter a weight in kg, from 25 to 300';$('fweight').focus();return}
+ weight=k;lastW(k);putW(k);shutW();
+};
+function openSetup(){S.setup=true;S.weigh=false;S.form=null;$('ftarget').value=target;$('etarget').textContent=$('eout').textContent='';$('who').textContent='Signed in as '+user.email;scrollTo(0,0)}
 $('gear').onclick=()=>{openSetup();draw()};
 $('scancel').onclick=()=>{S.setup=false;draw()};
 $('ftarget').oninput=()=>$('etarget').textContent='';
@@ -266,7 +290,7 @@ $('signout').onclick=async()=>{
  $('eout').textContent='Signing out…';
  const done=await Promise.race([F.waitForPendingWrites(db).then(()=>true),new Promise(r=>setTimeout(()=>r(false),5000))]);
  if(!done){$('eout').textContent='Some entries have not reached the cloud yet. Try again when you are online.';return}
- stopUser?.();stopDay?.();await F.signOut(auth);
+ stopUser?.();stopDay?.();lastW(null);await F.signOut(auth);
  try{await F.terminate(db);await F.clearIndexedDbPersistence(db)}catch{}
  location.reload();
 };
@@ -290,7 +314,7 @@ $('signin').onclick=()=>{
 let away=Date.now(),awayDay=today();
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden){away=Date.now();awayDay=today();return}
- if(!user||S.form||S.setup)return;
+ if(!user||S.form||S.setup||S.weigh)return;
  if(Date.now()-away>18e5||today()!==awayDay){S.meal=mealNow();S.open=false;if(S.date!==today())goDay(today());else draw()}
 });
 start();

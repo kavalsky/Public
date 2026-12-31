@@ -18,9 +18,14 @@ service cloud.firestore {
         allow read, delete: if own();
         allow create, update: if own()
           && day.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
-          && request.resource.data.keys().hasOnly(['items'])
-          && request.resource.data.items is map
-          && request.resource.data.items.size() <= 200;
+          && request.resource.data.keys().hasOnly(['items', 'w'])
+          && (!('items' in request.resource.data)
+              || (request.resource.data.items is map
+                  && request.resource.data.items.size() <= 200))
+          && (!('w' in request.resource.data)
+              || (request.resource.data.w is number
+                  && request.resource.data.w >= 25
+                  && request.resource.data.w <= 300));
       }
     }
   }
