@@ -79,6 +79,50 @@ form input,form select{font:inherit;font-size:16px;width:100%;height:48px;paddin
 #hello{text-align:center;padding-top:15vh}
 #hello div{font-size:72px;line-height:1.2}
 #signin{width:100%;height:60px;font-size:18px;font-weight:700;margin-top:20px}
+/* tablets; a phone held sideways is too short to match */
+@media(min-width:700px) and (min-height:600px){
+body{font-size:20px}
+header,main{max-width:1000px;padding:20px 28px}
+.days button{width:64px;height:56px;font-size:36px}
+#day{font-size:24px;height:56px}
+#gear{font-size:30px}
+#left{font-size:60px}
+.track{height:18px;border-radius:9px;margin:12px 0 10px}
+#weight{font-size:22px;min-height:54px;padding:6px 18px}
+#meals{gap:12px;margin-bottom:20px}
+#meals button{height:78px;font-size:21px}
+#meals small,#grid small,#list small,#found small,.err{font-size:17px}
+#list{padding:6px 20px;margin-bottom:20px}
+#list>div{gap:10px;padding:10px 0}
+#list output{width:48px}
+#list button{width:56px;height:56px}
+#grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+#grid button{min-height:170px;font-size:21px;border-radius:20px}
+#grid b{font-size:68px}
+#grid.cats button:first-child{grid-column:1/-1;min-height:130px}
+#back{height:68px;font-size:24px;padding:0 28px 0 20px}
+#back svg{width:34px;height:34px}
+#cname{font-size:28px}
+#edit{height:64px;margin-top:18px}
+form{max-width:640px;margin:auto}
+h2{font-size:30px}
+form input,form select{font-size:20px;height:58px}
+#found button{min-height:58px}
+#icons{grid-template-columns:repeat(8,minmax(0,1fr));gap:8px}
+#icons button{height:62px;font-size:36px}
+.acts button{height:62px}
+#hello main{max-width:560px}
+#hello div{font-size:110px}
+#signin{height:72px;font-size:22px}
+}
+@media(min-width:1000px) and (min-height:600px) and (orientation:landscape){
+header,main{max-width:1240px}
+header{padding-block:12px}
+#left{font-size:52px}
+#grid{grid-template-columns:repeat(5,minmax(0,1fr))}
+#grid button{min-height:180px}
+#grid.cats button:first-child{grid-column:auto;min-height:180px}
+}
 </style>
 </head>
 <body>
@@ -226,6 +270,7 @@ function draw(){
  $('edit').hidden=!c||busy||!c[2].length;
  $('edit').textContent=S.edit?'✓ Done editing':'✏️ Edit foods';
  if(c)$('cname').textContent=S.edit?'Tap a food to change it':c[1];
+ $('grid').className=c?'':'cats';
  $('grid').replaceChildren(...(c?[...c[2].map((f,i)=>btn(`<b aria-hidden="true">${esc(f[0])}</b><span>${S.edit?'✏️ ':''}${esc(f[1])}</span><small>${esc(f[2])}, ${n(f[3])} kcal</small>`,()=>S.edit?openForm(i):add(f))),plus()]
   :C.map((x,i)=>btn(`<b aria-hidden="true">${esc(x[0])}</b>${esc(x[1])}`,()=>go(i)))));
  if(fm)$('icons').replaceChildren(...[...new Set([fm.icon,...C[S.cat][2].map(f=>f[0]),...PICS])].map(p=>{
