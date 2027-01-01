@@ -188,13 +188,18 @@ let months=store.get('months',{}), queue=store.get('queue',[]), closed=store.get
 let view='day', date=today(), month=monOf(date), status='', isErr=false, loading=0, creating=false;
 const rk=r=>r.sec+'|'+r.who+'|'+r.what;
 const isFood=r=>/^food/i.test(r.what), isGen=r=>/^general$/i.test(r.sec);
-function cell(r,d,m=months[monOf(d)]){
- const q=queue.find(q=>q.date===d&&q.k===rk(r));if(q)return{v:q.v,c:q.c};
+// The same piece in another month's tab, even if it has been moved to a different section there.
+function match(m,r){if(!m?.exists)return null;
+ const same=m.rows.find(x=>x===r)||m.rows.find(x=>rk(x)===rk(r));if(same)return same;
+ const like=m.rows.filter(x=>x.who===r.who&&x.what===r.what);return like.length===1?like[0]:null}
+function cell(r,d){
+ const m=months[monOf(d)],row=match(m,r),k=rk(row||r),q=queue.find(q=>q.date===d&&q.k===k);if(q)return{v:q.v,c:q.c};
  if(!m?.exists)return{v:''};
- const row=m.rows.find(x=>x===r)||m.rows.find(x=>rk(x)===rk(r)),i=m.days.indexOf(d);
+ const i=m.days.indexOf(d);
  return row&&i>=0?{v:row.vals[i],c:row.colors?.[i]}:{v:''}}
 function hue(c){const n=parseInt((c||'').slice(1),16)||0,R=n>>16,G=n>>8&255,B=n&255;return G>R?'good':B>R?'':G>R*.35?'ok':'bad'}
 function put(r,d,v,c){
+ r=match(months[monOf(d)],r)||r;
  queue=queue.filter(q=>!(q.date===d&&q.k===rk(r)));
  queue.push({k:rk(r),r:r.r,sec:r.sec,who:r.who,what:r.what,date:d,v:String(v),c,id:Math.random()});
  store.set('queue',queue);say('Saving…');clearTimeout(put.t);put.t=setTimeout(flush,700)}
@@ -222,8 +227,9 @@ async function load(...want){
  }catch(e){loading--;say(e.server?e.message:'Offline: showing the last copy',true);soft()}}
 const asked={}; // when each month was last read, so tabs added or edited on the Mac show up
 const need=m=>[m,addMon(m,-1)].filter(x=>Date.now()-(asked[x]||0)>(months[x]?.exists?60000:5000));
-// a week that spans two months uses the tab that holds most of it
-const shown=()=>view==='month'?month:monOf(view==='week'?add(sun(date),3):date);
+// a week that spans two months uses the newer tab once that month has begun
+const shown=()=>{if(view!=='week')return view==='month'?month:monOf(date);
+ const a=monOf(sun(date)),b=monOf(add(sun(date),6));return b<=monOf(today())&&months[b]?.exists?b:a};
 const sun=d=>add(d,-new Date(ms(d)).getUTCDay());
 function ensure(m){const n=need(m);
  if(view==='week'){for(const x of [monOf(sun(date)),monOf(add(sun(date),6))])if(x!==m&&!n.includes(x)&&need(x).includes(x))n.push(x)}
@@ -286,7 +292,7 @@ function toggle(r,d){const c=cell(r,d);put(r,d,c.v===''?'x':'');render();
 function drawGrid(main,M){
  const cols=el('div','cols');main.append(cols);
  const s=sun(date),days=[...Array(7)].map((_,i)=>add(s,i)),T=today();
- const own=(r,d)=>{const m=months[monOf(d)];return!!m?.exists&&m.days.includes(d)&&m.rows.some(x=>rk(x)===rk(r))};
+ const own=(r,d)=>{const m=months[monOf(d)];return!!match(m,r)&&m.days.includes(d)};
  for(const g of sections(M.rows)){
   const shut=!!closed[g.id],h=el('button','',(shut?'▸ ':'▾ ')+g.name);h.setAttribute('aria-expanded',!shut);
   h.onclick=()=>{closed[g.id]=!shut;store.set('closed',closed);render()};
