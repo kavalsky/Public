@@ -13,7 +13,7 @@
 <link rel="icon" href="icon.png">
 <title>Practice</title>
 <style>
-:root{--bg:#eef1ec;--card:#fff;--ink:#17211b;--mute:#5b675f;--line:#dbe1da;--tile:#f3f6f2;
+:root{--wc:33px;--bg:#eef1ec;--card:#fff;--ink:#17211b;--mute:#5b675f;--line:#dbe1da;--tile:#f3f6f2;
  --on:#27664a;--onink:#fff;--onmute:#cfe3d8;--soft:#dcebe2;--good:#2f7d3b;--ok:#b96a00;--bad:#c2362b}
 @media(prefers-color-scheme:dark){:root{--bg:#101512;--card:#1a211d;--ink:#e9efea;--mute:#9caaa1;--line:#2c3630;--tile:#232c27;
  --on:#3f9169;--onink:#fff;--onmute:#e0f0e7;--soft:#20372b;--good:#3d9a4c;--ok:#c97a12;--bad:#d9544a}}
@@ -76,10 +76,10 @@ nav .sel{color:var(--on);border-color:var(--on)}
 .strip i.on{background:var(--on)}.strip i.fut{opacity:.4}
 .strip i.good{background:var(--good)}.strip i.ok{background:var(--ok)}.strip i.bad{background:var(--bad)}
 .wk header{padding-left:8px;padding-right:8px}
-.wk .week{grid-template-columns:minmax(0,1fr) repeat(7,33px);gap:0;padding:0 6px}
+.wk .week{grid-template-columns:minmax(0,1fr) repeat(7,var(--wc));gap:0;padding:0 6px}
 .wk .week button{margin:0 1px;padding-left:0;padding-right:0}.wk .week i{width:18px}
 .wk main{padding:8px}.wk section{padding:2px 6px 8px}
-.wr{display:grid;grid-template-columns:minmax(0,1fr) repeat(7,33px);align-items:stretch;border-top:1px solid var(--line);min-height:44px}
+.wr{display:grid;grid-template-columns:minmax(0,1fr) repeat(7,var(--wc));align-items:stretch;border-top:1px solid var(--line);min-height:44px}
 .wn{align-self:center;padding:4px 6px 4px 0;font-size:14px;font-weight:600;line-height:1.2;overflow-wrap:anywhere}
 .wn small{display:block;font-weight:400;font-size:12px;color:var(--mute)}
 .wc{display:flex;align-items:center;justify-content:center;padding:0}
@@ -96,6 +96,49 @@ nav .sel{color:var(--on);border-color:var(--on)}
 .msg input{width:100%;height:48px;border:1px solid var(--line);border-radius:12px;background:var(--tile);padding:0 12px;margin-bottom:12px}
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(70px + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);border-radius:14px;padding:4px 6px 4px 16px;display:flex;align-items:center;gap:8px;min-height:48px;z-index:9;width:max-content;max-width:calc(100% - 24px);font-size:15px}
 #toast button{font-weight:700;min-height:44px;padding:0 12px}
+.wh{display:none}
+/* ---- iPad: fills the screen; a narrow Split View window keeps the phone layout ---- */
+@media(min-width:700px) and (min-height:560px){
+ #app{max-width:none}
+ header{padding-left:20px;padding-right:20px}
+ .top{max-width:520px;margin:auto}.top h1{font-size:26px}.sub{font-size:15px}
+ .week{gap:8px}.week button{font-size:14px;padding:6px 0 8px}.week b{font-size:20px}.week i{width:40px}
+ main{padding:16px 20px}
+ section{padding:6px 16px 16px;margin-bottom:16px;break-inside:avoid}
+ .sh>button:first-child{font-size:19px}
+ .cols{columns:2;column-gap:16px}
+ .grid{gap:10px}.tile{min-height:64px;padding:10px 12px}.tile b{font-size:17px}.tile span{font-size:13.5px}
+ .gen{display:grid;grid-template-columns:1fr 1fr;column-gap:32px}.gen .sh{grid-column:1/-1}
+ .num label small,.num .lab small{font-size:13.5px}
+ .mr .r{font-size:16px}.mr .r span,.mr .r em{font-size:14px}.strip i{height:18px}
+ nav button{height:60px;font-size:17px}
+ #toast{max-width:560px;bottom:calc(78px + env(safe-area-inset-bottom))}
+ .msg{max-width:520px;margin:40px auto}
+ .wk{--wc:minmax(0,1fr)}
+ .wk header{padding-left:20px;padding-right:20px}.wk main{padding:16px 20px}
+ .wk .week{padding:0 16px}.wk section{padding:4px 16px 12px}
+ .wk .week,.wr{grid-template-columns:minmax(0,2.2fr) repeat(7,var(--wc))}
+ .wk .week i{width:36px}
+ .wn{font-size:16px}.wn small{font-size:13px}
+ .wc{padding:0 4px}.wc span,.wc.val span{width:100%;height:34px;font-size:15px;letter-spacing:0}
+ .wk .cols{columns:1}
+}
+@media(min-width:1000px) and (min-height:560px) and (orientation:landscape){
+ .dy header{display:grid;grid-template-columns:360px minmax(0,1fr);column-gap:16px;align-items:center}
+ .dy .top{width:100%;margin:0}.dy .week{grid-column:2;grid-row:1/3;margin:0}
+ .dy main{display:grid;grid-template-columns:360px minmax(0,1fr);column-gap:16px;align-items:start}
+ .dy main>.msg{grid-column:1/-1;width:520px}
+ .dy .gen{display:block;position:sticky;top:calc(var(--hh,110px) + 16px)}
+ .mo .cols{columns:3}
+ .wk .cols{columns:2}.wk .week{display:none}
+ .wk .sh{display:none}
+ .wh{display:grid;border-top:0;min-height:60px;align-items:center}
+ .wh>button{min-height:48px;font-weight:600;font-size:13px;color:var(--mute);border-radius:12px}
+ .wh>button:first-child{font-size:19px;font-weight:700;color:var(--ink);text-align:left}
+ .wh b{display:block;font-size:17px;color:var(--ink)}
+ .wh .sel{background:var(--on);color:var(--onmute)}.wh .sel b{color:var(--onink)}
+ .wc{padding:0 3px}.wn{font-size:15px}
+}
 </style>
 </head>
 <body>
@@ -209,7 +252,7 @@ function soft(){ // never redraw under a field that is being typed in
  if(document.activeElement?.tagName==='INPUT')late=true;else render()}
 addEventListener('focusout',()=>setTimeout(()=>{if(late){late=false;soft()}},300));
 function render(){
- const main=$('main');$('nav').hidden=!cfg;$('prev').hidden=$('next').hidden=!cfg;$('week').hidden=!cfg||view==='month';$('app').classList.toggle('wk',!!cfg&&view==='week');
+ const main=$('main');$('nav').hidden=!cfg;$('prev').hidden=$('next').hidden=!cfg;$('week').hidden=!cfg||view==='month';$('app').className=cfg?{day:'dy',week:'wk',month:'mo'}[view]:'';
  if(!cfg)return setup(main);
  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('sel',b.dataset.v===view));
  $('prev').setAttribute('aria-label','Previous '+view);$('next').setAttribute('aria-label','Next '+view);
@@ -241,12 +284,17 @@ function openDay(d){date=d;month=monOf(d);view='day';go()}
 function toggle(r,d){const c=cell(r,d);put(r,d,c.v===''?'x':'');render();
  if(c.v!==''&&!/^x$/i.test(c.v))toast(`Cleared ${c.v} from ${r.what}`,()=>put(r,d,c.v,c.c))}
 function drawGrid(main,M){
+ const cols=el('div','cols');main.append(cols);
  const s=sun(date),days=[...Array(7)].map((_,i)=>add(s,i)),T=today();
  const own=(r,d)=>{const m=months[monOf(d)];return!!m?.exists&&m.days.includes(d)&&m.rows.some(x=>rk(x)===rk(r))};
  for(const g of sections(M.rows)){
   const shut=!!closed[g.id],h=el('button','',(shut?'▸ ':'▾ ')+g.name);h.setAttribute('aria-expanded',!shut);
   h.onclick=()=>{closed[g.id]=!shut;store.set('closed',closed);render()};
-  const box=el('section','',el('div','sh',h));
+  const h2=el('button','',h.textContent);h2.setAttribute('aria-expanded',!shut);h2.onclick=h.onclick;
+  // in landscape the two columns each need their own day headings
+  const top=el('div','wr wh',h2,...days.map((d,i)=>{const b=el('button',d===T?'sel':'',DN[i][0],el('b','',String(+d.slice(8))));
+   b.setAttribute('aria-label','Open '+DN[i]+' '+sh(d));b.onclick=()=>openDay(d);return b}));
+  const box=el('section','',el('div','sh',h),top);
   if(!shut)for(const r of g.rows){
    const gen=isGen(r),line=el('div','wr',el('div','wn',r.what.replace(/\//g,'/\u200b'),r.who?el('small','',r.who):null));
    for(const d of days){
@@ -259,16 +307,17 @@ function drawGrid(main,M){
     if(ok&&!gen)b.setAttribute('aria-pressed',on);
     line.append(b)}
    box.append(line)}
-  main.append(box)}}
+  cols.append(box)}}
 function sections(rows){const out=[];rows.forEach(r=>{let s=out.at(-1);if(!s||s.name!==r.sec)out.push(s={name:r.sec,rows:[]});s.rows.push(r)});
  const seen={};out.forEach(s=>{seen[s.name]=(seen[s.name]||0)+1;s.id=s.name+seen[s.name]});return out}
 function drawDay(main,M){
+ const cols=el('div','cols');
  for(const s of sections(M.rows)){
   const gen=isGen(s.rows[0]),done=s.rows.filter(r=>cell(r,date).v!==''),shut=!!closed[s.id];
   const h=el('button','',(shut?'▸ ':'▾ ')+s.name,gen?null:el('small','',`${done.length} of ${s.rows.length}`));
   h.setAttribute('aria-expanded',!shut);
   h.onclick=()=>{closed[s.id]=!shut;store.set('closed',closed);render()};
-  const head=el('div','sh',h),box=el('section','',head);
+  const head=el('div','sh',h),box=el('section',gen?'gen':'',head);
   if(!shut&&gen)s.rows.forEach(r=>box.append(isFood(r)?foodRow(r):numRow(r)));
   if(!shut&&!gen){
    if(done.length<s.rows.length){const a=el('button','all','Mark all');a.setAttribute('aria-label','Mark all of '+s.name);
@@ -277,7 +326,10 @@ function drawDay(main,M){
    const g=el('div','grid');s.rows.forEach(r=>{const c=cell(r,date),on=c.v!=='';
     const b=el('button','tile'+(on?' on':''),el('b','',r.what),el('span','',el('span','',r.who),el('span','',on?'✓':(l=>l?(l.n===1?'yesterday':l.n+'d ago'):'')(last(r,date)))));
     b.setAttribute('aria-pressed',on);b.onclick=()=>toggle(r,date);g.append(b)});box.append(g)}
-  main.append(box)}}
+  (gen?main:cols).append(box)}
+ main.append(cols);
+ headHeight()}
+function headHeight(){document.documentElement.style.setProperty('--hh',document.querySelector('header').offsetHeight+'px')}
 function foodRow(r){const c=cell(r,date),cur=c.v===''?null:hue(c.c),w=el('div','r food',el('div','lab',r.what));
  for(const k in FOOD){const b=el('button','sq '+k+(cur===k?' on':''),FOOD[k][0]);b.setAttribute('aria-pressed',cur===k);
   b.onclick=()=>{cur===k?put(r,date,''):put(r,date,'x',FOOD[k][1]);render()};w.append(b)}
@@ -298,7 +350,8 @@ function numRow(r){
   Object.keys(n).sort((a,b)=>n[b]-n[a]||a-b).slice(0,2).sort((a,b)=>a-b).forEach(q=>w.append(btn(q,String(v)===q,()=>put(r,date,String(v)===q?'':q),r.what+' '+q)));
   w.append(inp)}
  return el('div','num',w)}
-function drawMonth(main,M){
+function drawMonth(page,M){
+ const main=el('div','cols');page.append(main);
  const days=M.days.filter(d=>monOf(d)===M.month),T=today(),ref=M.month===monOf(T)?T:days.at(-1);
  const W=M.rows.find(r=>/weight/i.test(r.what)),pts=W?days.map((d,i)=>[i,+cell(W,d).v]).filter(p=>p[1]>0):[];
  if(pts.length>1)main.append(chart(pts,days.length));
@@ -326,7 +379,7 @@ $('prev').onclick=()=>move(-1);$('next').onclick=()=>move(1);
 $('nav').onclick=e=>{const v=e.target.dataset.v;if(!v)return;if(v==='month'&&view!=='month')month=monOf(date);view=v;go()};
 function start(){connect();render();if(cfg){const m=monOf(date);flush();load(m,addMon(m,-1))}}
 addEventListener('hashchange',()=>{const c=readLink(location.hash);if(c&&(c.u!==cfg?.u||c.k!==cfg?.k))start()});
-addEventListener('online',flush);
+addEventListener('online',flush);addEventListener('resize',headHeight);
 // Phones keep an old copy of the page, so compare it with the published one and reload if it differs.
 let checked=0;
 async function fresh(){
