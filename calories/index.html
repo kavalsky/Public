@@ -162,6 +162,14 @@ header{padding-block:12px}
 <div class="acts"><button type="button" id="wcancel">Cancel</button><button type="submit" class="save">Save</button></div>
 <div class="acts"><button type="button" id="wdel">🗑️ Remove this weight</button></div>
 </form>
+<form id="imp" novalidate hidden>
+<h2>Import weights</h2>
+<p>Choose a CSV file with the columns <b>date</b> and <b>weight_kg</b>. Days that already have a weight here are not changed.</p>
+<label for="ifile">File</label><input id="ifile" type="file" accept=".csv,text/csv" style="height:auto;padding:12px">
+<p id="iinfo" aria-live="polite"></p>
+<div class="err" id="eimp" aria-live="polite"></div>
+<div class="acts"><button type="button" id="icancel">Close</button><button type="submit" class="save" id="igo" hidden></button></div>
+</form>
 <form id="setup" novalidate hidden>
 <h2>Settings</h2>
 <label for="ftarget">Daily calorie target</label><input id="ftarget" inputmode="numeric" autocomplete="off" aria-describedby="etarget"><div class="err" id="etarget" aria-live="polite"></div>
@@ -191,7 +199,7 @@ const fresh=()=>JSON.parse(JSON.stringify(DEFAULTS));
 
 /* ---- state ---- */
 let C=fresh(),target=TARGET,items={},weight=null,weights=[],pending=false;
-let S={date:today(),meal:mealNow(),cat:null,open:false,edit:false,form:null,setup:false,weigh:false};
+let S={date:today(),meal:mealNow(),cat:null,open:false,edit:false,form:null,setup:false,weigh:false,imp:location.hash==='#import'};
 let auth,db,user=null,stopUser,stopDay,stopW;
 
 /* ---- cloud: users/{uid} holds target and foods, users/{uid}/days/{date} holds that day's items ---- */
@@ -249,12 +257,12 @@ function draw(){
  $('eaten').textContent=n(s)+' of '+n(target)+' eaten';
  $('sync').textContent=pending?'· Saving…':'';
  $('prog').style.width=Math.min(100,s/target*100)+'%';
- const c=S.cat===null?null:C[S.cat],fm=S.form,busy=!!fm||S.setup||S.weigh;
+ const c=S.cat===null?null:C[S.cat],fm=S.form,busy=!!fm||S.setup||S.weigh||S.imp;$('imp').hidden=!S.imp;
  const w0=weight===null?lastBefore(S.date):null,kg=weight??w0?.[1];
  $('weight').textContent=kg==null?'⚖️ Weight':'⚖️ '+kg.toFixed(1)+' kg';$('weight').classList.toggle('old',!!w0);
  $('weight').setAttribute('aria-label',kg==null?'Add weight':w0?`Last weight ${kg.toFixed(1)} kg, from ${dayName(w0[0])}. Add weight`:`Change weight, ${kg.toFixed(1)} kg`);
- $('weigh').hidden=!S.weigh;
- $('meals').hidden=S.setup||S.weigh;$('setup').hidden=!S.setup;
+ $('weigh').hidden=!S.weigh||S.imp;
+ $('meals').hidden=S.setup||S.weigh||S.imp;$('setup').hidden=!S.setup||S.imp;
  $('meals').replaceChildren(...MEALS.map((t,i)=>{
   const k=all.reduce((a,e)=>a+(e.m===i?e.k*e.q:0),0);
   const b=btn(`${t}<small>${n(k)} kcal</small>`,()=>{S.open=S.meal!==i||!S.open;S.meal=i});
@@ -266,7 +274,7 @@ function draw(){
   a.setAttribute('aria-label','Half a portion less of '+e.name);b.setAttribute('aria-label','Half a portion more of '+e.name);x.setAttribute('aria-label','Delete '+e.name);
   r.append(el('span',`${esc(e.name)}<small>${esc(e.p)}, ${n(e.k*e.q)} kcal</small>`),a,el('output','×'+Number(e.q)),b,x);return r})
   :[el('div','Nothing logged for '+MEALS[S.meal].toLowerCase()+' yet')]));
- $('nav').hidden=!c||busy;$('grid').hidden=busy;$('form').hidden=!fm||S.setup||S.weigh;
+ $('nav').hidden=!c||busy;$('grid').hidden=busy;$('form').hidden=!fm||S.setup||S.weigh||S.imp;
  $('edit').hidden=!c||busy||!c[2].length;
  $('edit').textContent=S.edit?'✓ Done editing':'✏️ Edit foods';
  if(c)$('cname').textContent=S.edit?'Tap a food to change it':c[1];
@@ -381,6 +389,43 @@ $('signout').onclick=async()=>{
  location.reload();
 };
 
+/* ---- one-off import of weights, opened with #import ---- */
+let todo=[];
+addEventListener('hashchange',()=>{S.imp=location.hash==='#import';draw()});
+const closeImp=()=>{S.imp=false;todo=[];$('ifile').value='';$('iinfo').textContent=$('eimp').textContent='';$('igo').hidden=true;history.replaceState(null,'',location.pathname);draw()};
+$('icancel').onclick=closeImp;
+const split=l=>[...l.matchAll(/(?:^|,)(?:"((?:[^"]|"")*)"|([^,]*))/g)].map(m=>(m[1]??m[2]).trim());
+$('ifile').onchange=async()=>{
+ todo=[];$('igo').hidden=true;$('eimp').textContent='';$('iinfo').textContent='Checking…';
+ try{
+  const f=$('ifile').files[0];if(!f){$('iinfo').textContent='';return}
+  const[head,...rows]=(await f.text()).replace(/^\ufeff/,'').split(/\r?\n/).filter(x=>x.trim()).map(split);
+  const D=head.indexOf('date'),W=head.indexOf('weight_kg');
+  if(D<0||W<0)throw Error('The file needs the columns date and weight_kg');
+  const got=new Map();let bad=0;
+  for(const r of rows){if(!r[W])continue;const k=Math.round(Number(r[W])*10)/10,d=r[D],[y,m,x]=d.split('-').map(Number);
+   if(/^\d{4}-\d\d-\d\d$/.test(d)&&iso(new Date(y,m-1,x))===d&&d<=today()&&k>=25&&k<=300)got.set(d,k);else bad++}
+  const now=await F.getDocs(F.collection(db,'users',user.uid,'days'));
+  if(now.metadata.fromCache)throw Error('You need to be online to import');
+  const has=new Set(now.docs.filter(d=>d.data().w!=null).map(d=>d.id)),all=[...got].sort((a,b)=>a[0]<b[0]?-1:1);
+  todo=all.filter(x=>!has.has(x[0]));
+  const say=d=>d.split('-').reverse().join('/');
+  $('iinfo').textContent=(all.length?`${all.length} weights, from ${say(all[0][0])} to ${say(all.at(-1)[0])}. ${all.length-todo.length} already have a weight here and will be left alone.`:'No weights found in the file.')+(bad?` ${bad} rows could not be read and will be skipped.`:'');
+  $('igo').hidden=!todo.length;$('igo').textContent=`Import ${todo.length} weights`;
+ }catch(e){$('iinfo').textContent='';$('eimp').textContent=e.message}
+};
+$('imp').onsubmit=async ev=>{
+ ev.preventDefault();if(!todo.length)return;
+ const list=todo;todo=[];$('ifile').value='';$('igo').hidden=true;$('eimp').textContent='';let n=0;
+ try{
+  for(let i=0;i<list.length;i+=25){
+   await Promise.all(list.slice(i,i+25).map(([d,k])=>F.setDoc(F.doc(db,'users',user.uid,'days',d),{w:k},{merge:true})));
+   n=Math.min(i+25,list.length);$('iinfo').textContent=`Saving… ${n} of ${list.length}`;
+  }
+  $('iinfo').textContent=`Done. ${n} weights imported.`;
+ }catch(e){$('iinfo').textContent='';$('eimp').textContent=`Stopped after ${n} of ${list.length} (${e.code||e.message}). Choose the file again to import the rest.`}
+};
+
 /* ---- start ---- */
 function start(){
  if(!config){$('hello').hidden=false;$('signin').hidden=true;$('hint').textContent='This app is still being set up.';return}
@@ -400,7 +445,7 @@ $('signin').onclick=()=>{
 let away=Date.now(),awayDay=today();
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden){away=Date.now();awayDay=today();return}
- if(!user||S.form||S.setup||S.weigh)return;
+ if(!user||S.form||S.setup||S.weigh||S.imp)return;
  if(Date.now()-away>18e5||today()!==awayDay){S.meal=mealNow();S.open=false;if(S.date!==today())goDay(today());else draw()}
 });
 try{Object.keys(localStorage).filter(k=>k.startsWith('calories-weight-')).forEach(k=>localStorage.removeItem(k))}catch{} // left by an earlier version
